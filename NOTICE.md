@@ -60,6 +60,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `simplify-code` | 1.0.0 | Hasan Albehadili (h190k) | MIT |
 | `sketch` | 1.1.0 | gsd-build/get-shit-done (Lex Christopherson) | MIT |
 | `spike` | 1.0.0 | gsd-build/get-shit-done (Lex Christopherson) | MIT |
+| `sqlfluff` | 1.0.0 | Alan Cruickshank / sqlfluff (sqlfluff/sqlfluff; original — behavior verified live against the 4.5.0 release, PyPI and conda-forge parity) | MIT |
 | `sqlite-recovery` | 1.0.0 | Hasan Albehadili (h190k) | MIT |
 | `systematic-debugging` | 1.3.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `tealdeer` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the official tealdeer v1.9.1 release binary (linux-x86_64-musl, sha256 verified against the release .sha256 sidecar), conda-forge 1.9.1 cross-checked with an md5-identical --help, and the Ubuntu noble apt 1.6.1 divergence rows measured from the .deb itself: six missing flags plus a --update that fails against the current upstream per-language ZIP layout; upstream dual MIT OR Apache-2.0, holder "Danilo Bargen and contributors" from LICENSE-MIT, skill text is original) | MIT |
