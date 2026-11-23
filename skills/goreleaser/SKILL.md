@@ -109,9 +109,9 @@ configuration files as positional args; `build`/`release` take `-f/--config <fil
 ## `release` — offline rehearsal, then the token wall
 
 - `release --snapshot` runs the **entire** pipeline offline: it prints
-  `skipping announce, publish, and validate...` (snapshot implies `--skip=announce,publish,
-  validate`) and still executes the build, a **default archive step even when your config defines
-  no `archives:`** (`tar.gz` per target) and checksum generation —
+  `skipping announce, publish, and validate...` (snapshot implies
+  `--skip=announce,publish,validate`) and still executes the build, a **default archive step even
+  when your config defines no `archives:`** (`tar.gz` per target) and checksum generation —
   `<project>_<version>_linux_amd64.tar.gz` plus `<project>_<version>_checksums.txt` in `dist/`.
   Extend the skip with e.g. `--skip=archive`; the accepted token list is printed on an invalid one
   (`announce, archive, aur, aur-source, before, changelog, chocolatey, docker, flatpak, homebrew,
