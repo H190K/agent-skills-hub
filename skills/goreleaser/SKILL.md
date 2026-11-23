@@ -159,6 +159,7 @@ Recipe 2 — the check exit-code matrix (0 valid / 1 invalid / 2 deprecated) in 
 ```bash
 d=$(mktemp -d); c=$(mktemp -d); git init -q --bare "$c/upstream.git"
 cd "$(mktemp -d)" && git init -q -b main && git remote add origin "$c/upstream.git"
+git -c user.email=t@t.invalid -c user.name=t commit -q --allow-empty -m init
 printf 'version: 2\nbuilds:\n  - main: .\n    binary: x\n    goos: [linux]\n    goarch: [amd64]\n' > ok.yaml
 printf 'version: 2\nbroken: [{\n' > bad.yaml
 printf 'version: 2\narchives:\n  - format: zip\n' > dep.yaml
