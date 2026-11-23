@@ -101,8 +101,8 @@ configuration files as positional args; `build`/`release` take `-f/--config <fil
   with the full valid list (`--skip=befo is not allowed. Valid options for skip are [before,
   post-hooks, pre-hooks, validate]`).
 - Target directories carry Go feature levels: `dist/hello_linux_amd64_v1/`,
-  `dist/hello_linux_arm64_v8.0/` — glob `hello_linux_amd64*` if your script cannot depend on the
-  suffix. `dist/` also accumulates `artifacts.json`, `metadata.json` (`commit`, `date`,
+  `dist/hello_linux_arm64_v8.0/` (build ids `hello` from the examples) — glob `hello_linux_amd64*`
+  if your script cannot depend on the suffix. `dist/` also accumulates `artifacts.json`, `metadata.json` (`commit`, `date`,
   `previous_tag`, `project_name`, `runtime`, `tag`, `version`) and `config.yaml` — the **effective
   merged config**, the cheapest way to debug templates: read it back instead of guessing.
 
@@ -132,8 +132,11 @@ configuration files as positional args; `build`/`release` take `-f/--config <fil
   `dist/config.yaml` after any suspicious naming surprise.
 - With **no remote** the fallback is the **`go.mod` module path tail**: module
   `example.com/hello` → `hello`; renaming the module changed the archive prefix accordingly.
-- The per-build `binary:` field always governs the binary paths
-  (`dist/<binary>_<os>_<arch>/...`), independent of ProjectName.
+- The per-build `binary:` field names the executable inside, independent of ProjectName. The
+  `dist` target **directory** is keyed by the *build id* instead (`dist/<id>_<os>_<arch>/`); with
+  no `id:` field it defaults to the project name — a config carrying `binary: hello` and no `id:`
+  produced `dist/upstream_linux_amd64_v1/hello` (project `upstream`, binary `hello`). Script
+  against the id, not the binary field.
 
 ## Recipes
 
@@ -183,7 +186,7 @@ d=$(mktemp -d); r=$(mktemp -d); git init -q --bare "$r/upstream.git"
 cd "$d" && git init -q -b main && git remote add origin "$r/upstream.git"
 go mod init example.com/hello >/dev/null
 printf 'package main\nimport "fmt"\nfunc main() { fmt.Println("hi") }\n' > main.go
-printf 'version: 2\nbuilds:\n  - main: .\n    binary: hello\n    env: [CGO_ENABLED=0]\n    goos: [linux]\n    goarch: [amd64]\n' > .goreleaser.yaml
+printf 'version: 2\nbuilds:\n  - id: hello\n    main: .\n    binary: hello\n    env: [CGO_ENABLED=0]\n    goos: [linux]\n    goarch: [amd64]\n' > .goreleaser.yaml
 git add -A && git -c user.email=t@t.invalid -c user.name=t commit -qm init
 goreleaser build > out.txt 2>&1; rc=$?
 [ "$rc" -eq 1 ] && grep -q 'either add a tag or use --snapshot' out.txt || { echo 'tagless build should refuse with remedy'; exit 1; }
@@ -213,7 +216,8 @@ git add -A && git -c user.email=t@t.invalid -c user.name=t commit -qm init
 goreleaser release --snapshot --clean >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 0 ] || { echo 'snapshot release failed'; exit 1; }
 ls dist/projA_*.tar.gz >/dev/null || { echo 'remote repo name should prefix archives'; exit 1; }
-grep -q 'owner: tmp' dist/config.yaml || { echo 'local remote parsed as github owner target expected'; exit 1; }
+grep -q 'name: projA' dist/config.yaml || { echo 'local remote should set the github target name projA'; exit 1; }
+grep -q 'owner:' dist/config.yaml || { echo 'local remote path should parse as an owner in the github target'; exit 1; }
 git remote remove origin
 goreleaser release --snapshot --clean >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 0 ] || { echo 'remote-less snapshot release failed'; exit 1; }
