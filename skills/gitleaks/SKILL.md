@@ -294,7 +294,7 @@ AK="AKIA$(python3 -c 'import secrets;print("".join(secrets.choice("ABCDEFGHJKLMN
 GH="ghp_$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(36)))')"
 {
   printf '%s\n' "$GH"        # bare token line: github-pat only
-  printf 'AWS_KEY=%s\n' "$AK"
+  printf '%s\n' "$AK"        # bare key line: aws-access-token only
 } > "$W/work/app.py"
 "$GL" dir "$W/work" --no-banner 2>&1 | grep -q 'leaks found: 2'
 
@@ -428,12 +428,12 @@ set -euo pipefail
 GL="${GL:-$(command -v gitleaks)}"
 R="$(mktemp -d)"
 AK="AKIA$(python3 -c 'import secrets;print("".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ234567") for _ in range(16)))')"
-HK="$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(30)))')"
+GH="ghp_$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(36)))')"
 git -C "$R" init -q -b main .
-printf 'API_KEY=%s\n' "$HK" > "$R/leaked.env"
+printf '%s\n' "$GH" > "$R/leaked.env"          # bare token: github-pat fires even unattributed
 git -C "$R" add leaked.env
 git -C "$R" -c user.email=probe@example.invalid -c user.name=probe commit -qm initial
-printf 'API_KEY=<removed>\n' > "$R/leaked.env"
+printf '<removed>\n' > "$R/leaked.env"
 git -C "$R" -c user.email=probe@example.invalid -c user.name=probe commit -qam scrub
 
 # history holds the scrubbed leak; the worktree now passes dir mode
@@ -442,7 +442,7 @@ test "$("$GL" git "$R" --no-banner >/dev/null 2>&1; echo $?)" = 1
 test "$("$GL" dir "$R" --no-banner >/dev/null 2>&1; echo $?)" = 0
 
 # staged window sees the index, not history
-printf 'API_KEY=%s\n' "$AK" > "$R/leaked.env"
+printf '%s\n' "$AK" > "$R/leaked.env"
 git -C "$R" add leaked.env
 "$GL" git "$R" --no-banner --staged 2>&1 | grep -q 'leaks found: 1'
 # unstaged window sees the worktree diff, not staged content
@@ -465,9 +465,10 @@ set -euo pipefail
 GL="${GL:-$(command -v gitleaks)}"
 S="$(mktemp -d)"
 AK="AKIA$(python3 -c 'import secrets;print("".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ234567") for _ in range(16)))')"
+GH="ghp_$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(36)))')"
 HK="$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(30)))')"
 printf 'dist/\nignored.txt\n' > "$S/.gitignore"
-printf '%s\n' "$HK" > "$S/ignored.txt"                       # ignored by git, still reported
+printf '%s\n' "$GH" > "$S/ignored.txt"                       # ignored by git, still reported
 mkdir -p "$S/dist"        && printf '%s\n' "$AK" > "$S/dist/inner.txt"
 mkdir -p "$S/.git"        && printf 'token=%s\n' "$HK" > "$S/.git/config"
 out="$("$GL" dir "$S" --no-banner -v --no-color 2>&1 || true)"
