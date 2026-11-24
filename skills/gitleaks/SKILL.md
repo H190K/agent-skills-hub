@@ -4,7 +4,7 @@ version: 1.0.0
 author: H190K
 license: MIT
 platforms: [linux, macos, windows]
-description: "Scan code and git history for leaked secrets with gitleaks — the dir (worktree), git (history) and stdin modes, the exit-code matrix (0 clean / 1 leaks / 126 flag misuse / 2 bad-regex panic), the per-rule report masking (private keys never print raw), the three suppression layers (inline gitleaks:allow, .gitleaksignore fingerprints, baseline reports), and rule configs that do not silently drop the 222 default rules. Measured live on gitleaks v8.30.1."
+description: "Scan code and git history for leaked secrets with gitleaks — the dir (worktree), git (history) and stdin modes, the exit-code matrix (0 clean / 1 leaks-or-FTL / 2 bad-regex panic / 126 unknown flag), the --redact percentage knob on findings that are otherwise raw, the suppression layers (inline gitleaks:allow, .gitleaksignore fingerprints, baseline reports), and rule configs that do not silently drop the 222 default rules. Measured live on gitleaks v8.30.1."
 ---
 
 # gitleaks — secret scanning you can wire into CI, measured
@@ -93,33 +93,39 @@ gitleaks dir  repo/ --no-banner   # rc 0  "no leaks found"   <- the tree is clea
 - Bare `gitleaks` (no subcommand) prints help and exits **0**; never use the bare binary as
   a check.
 
-## Output: quiet default, findings behind -v, secrets masked
+## Output: quiet default, findings behind -v, secrets printed raw
 
 - A default run prints log lines only: banner (suppress with `--no-banner`), then
   `INF scanned ~N bytes ... in Mms`, then `INF no leaks found` / `WRN leaks found: N`.
   **The findings themselves are not printed.** Add **`-v`** (`--no-color` keeps it
   greppable) for findings on stdout, or write a report file (`-r path`, `-r -` for stdout)
   with `-f json|csv|sarif|junit|template`.
-- **Secrets inside findings are masked, per rule, and `--redact=0` does not unmask them.**
-  Measured shapes on 8.30.1: the `private-key` rule prints `Match`/`Secret` as the literal
-  placeholder `[REDACTED PRIVATE KEY]`; long tokens are elided mid-value (a 40-char token
-  prints like `ghp_fB...hKtJ`); `generic-api-key` matches print the captured value **in
-  full**. The same per-rule masks carried over to the measured `json`, `csv` and `sarif`
-  reports. `--redact` (default 100 per its help) is a separate knob that did not alter
-  these finding displays in measured runs — do not build tooling expecting the full secret
-  from `gitleaks` output. The JSON's other fields (`RuleID`, `File`, `StartLine`,
-  `Fingerprint`, `Entropy`) are stable; recover the secret by opening the reported file at
-  the reported line.
+- **Without redaction, findings carry the full captured secret — everywhere.** Measured
+  in-process on 8.30.1: default `-v` output and default JSON/CSV reports contain the raw
+  secret value (tokens, PEM bodies, hex blobs alike). A report file is therefore as
+  sensitive as the source tree: treat `gitleaks-report.json` like a leak, protect it in
+  CI, and delete it after triage.
+- **`--redact P` (a 0..100 percentage) is the only redaction knob measured, and its
+  effective default is off.** The flag's help prints `(default 100%)`, but that figure
+  describes the value you get when you pass the **bare flag**; omitting the flag entirely
+  means redaction is off (measured: full secrets in findings, identical to
+  `--redact=0`). Measured shapes: `--redact=50` keeps a preview of the secret at both ends
+  and elides the middle — enough that long tokens and PEM bodies lose their raw middle,
+  while a 20-character value can come out **effectively intact** (10 kept + 10 kept covers
+  it); bare `--redact` (=100) replaces the entire match text with the literal
+  `REDACTED`, including the `-----BEGIN/END-----` header lines of a private-key match
+  (measured: no header text survives in the output).
 - JSON finding fields: `RuleID`, `Description`, `StartLine`, `EndLine`, `StartColumn`,
   `EndColumn`, `Match`, `Secret`, `File`, `SymlinkFile`, `Commit`, `Entropy`, `Author`,
-  `Email`, `Date`, `Message`, `Tags`, `Fingerprint`. Git-context fields stay empty in
-  `dir` mode; `git` mode fills commit identity fields.
+  `Email`, `Date`, `Message`, `Tags`, `Fingerprint`. Measured: the git-context fields
+  (`Commit`, `Author`, `Email`, `Date`, `Message`) are filled in `git` mode and stay
+  empty strings in `dir` mode.
 - Template reports need **both** flags — `--report-template <file>` alone fails with
   `FTL Unknown report format:`; pass `--report-format template` as well. One template line
   per finding, e.g.
   `{{ range . }}{{ .RuleID }}|{{ .StartLine }}|{{ .Fingerprint }}{{ "\n" }}{{ end }}`.
-- `junit` wraps each finding as a `<failure>` element; treat every format as
-  masked-by-default and verify the one you parse before scripting against raw values.
+- `junit` wraps each finding as a `<failure>` element; verify the format you parse before
+  scripting against raw values.
 - Log level: `-l/--log-level` (`trace,debug,info,warn,error,fatal`, default `info`).
 
 ## Three suppression layers — and the fingerprints each consumes
@@ -134,10 +140,13 @@ Order the options by blast radius: inline comment < ignore file < baseline repor
    (or relocated with `-i/--gitleaks-ignore-path`; the flag's help documents a file or a
    folder containing one — verify with a fixture if you depend on the relocation).
    Fingerprint format is `<path>:<ruleID>:<startLine>` — exactly the `Fingerprint` string a
-   JSON/verbose report prints, e.g. `app.py:aws-access-token:2`. Fingerprint the report
-   prints, but **`generic-api-key` prints its line part as literal `***`**; a `***` entry
-   in `.gitleaksignore` does **not** match anything (measured) — copy the line number from
-   the report's `Line`/`StartLine` field instead.
+   verbose/JSON report prints (absolute when the scan path was absolute), e.g.
+   `<path>/app.py:aws-access-token:2`. **`generic-api-key` prints its line part as a
+   literal `***`** (measured in both `dir` and `git` mode); a `***` entry in
+   `.gitleaksignore` does **not** match anything — copy the line number from the report's
+   `Line`/`StartLine` field instead. **In `git` mode the fingerprint gains a commit-SHA
+   prefix** (`<sha>:<path>:<ruleID>:<line>` measured) — entries copied from a git-mode
+   report must carry that sha.
 3. **Baseline** — `-b/--baseline-path <report.json>`: every fingerprint inside the previous
    JSON report is treated as pre-existing. Unchanged tree → exit **0**; one new leak →
    **only the new finding** reported, exit 1. The CI pattern: publish an approved baseline
@@ -314,8 +323,12 @@ EOF
 out="$("$GL" dir "$W/work" --no-banner 2>&1 || true)"
 echo "$out" | grep -q 'leaks found: 3'
 out="$("$GL" dir "$W/work" --no-banner -v --no-color 2>&1 || true)"
-echo "$out" | grep -qF '[REDACTED PRIVATE KEY]'
+echo "$out" | grep -qF "$GH"                       # findings are raw by default
 echo "$out" | grep -qE 'RuleID:[[:space:]]+aws-access-token'
+
+out="$("$GL" dir "$W/work" --no-banner --redact 2>&1 || true)"
+echo "$out" | grep -qF 'REDACTED'                  # bare --redact replaces match text
+echo "$out" | grep -qF "$GH" && exit 1 || true     # ...with nothing raw left
 
 test "$("$GL" dir "$W/work" --no-banner --exit-code 42 >/dev/null 2>&1; echo $?)" = 42
 rc=0; "$GL" dir "$W/work/nope" --no-banner >/dev/null 2>&1 || rc=$?
