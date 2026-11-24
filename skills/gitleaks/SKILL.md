@@ -278,7 +278,13 @@ Run these from any scratch directory. Each recipe is self-contained; it assumes 
 is installed and reachable as `gitleaks` (or exported as `GL`), plus `python3`, `git` and
 standard shell tools. Every fake secret is **generated at runtime from random bytes** —
 low-entropy placeholders do not fire (entropy gates above) and no real credential appears
-in this file. Assertions `grep` the measured strings; a mismatch exits nonzero.
+in this file. Two shell hazards you can see handled below: **summary lines carry ANSI codes
+even when piped** (greppable only after `--no-color` for the finding blocks), and **piping
+gitleaks straight into `grep -q` under `set -o pipefail` is a race** — grep exits at the
+first match, gitleaks takes a SIGPIPE mid-report, the pipeline returns 141 and `set -e`
+kills your script on a passing check; every assertion therefore captures the output in a
+command substitution with `|| true` first and greps the captured variable. Assertions
+`grep` the measured strings; a mismatch exits nonzero.
 
 ### Recipe 1 — mode split, exit-code matrix, baseline round-trip
 
@@ -288,7 +294,8 @@ GL="${GL:-$(command -v gitleaks)}"
 W="$(mktemp -d)"
 mkdir -p "$W/clean" "$W/work"
 test "$("$GL" dir "$W/clean" --no-banner >/dev/null 2>&1; echo $?)" = 0
-"$GL" dir "$W/clean" --no-banner 2>&1 | grep -q 'no leaks found'
+out="$("$GL" dir "$W/clean" --no-banner 2>&1 || true)"
+echo "$out" | grep -q 'no leaks found'
 
 AK="AKIA$(python3 -c 'import secrets;print("".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ234567") for _ in range(16)))')"
 GH="ghp_$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(36)))')"
@@ -296,16 +303,19 @@ GH="ghp_$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.
   printf '%s\n' "$GH"        # bare token line: github-pat only
   printf '%s\n' "$AK"        # bare key line: aws-access-token only
 } > "$W/work/app.py"
-"$GL" dir "$W/work" --no-banner 2>&1 | grep -q 'leaks found: 2'
+out="$("$GL" dir "$W/work" --no-banner 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 2'
 
 cat > "$W/work/key.pem" <<EOF
 -----BEGIN RSA PRIVATE KEY-----
 $(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(72)))')
 -----END RSA PRIVATE KEY-----
 EOF
-"$GL" dir "$W/work" --no-banner 2>&1 | grep -q 'leaks found: 3'
-"$GL" dir "$W/work" --no-banner -v --no-color 2>&1 | grep -qF '[REDACTED PRIVATE KEY]'
-"$GL" dir "$W/work" --no-banner -v --no-color 2>&1 | grep -qE 'RuleID:[[:space:]]+aws-access-token'
+out="$("$GL" dir "$W/work" --no-banner 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 3'
+out="$("$GL" dir "$W/work" --no-banner -v --no-color 2>&1 || true)"
+echo "$out" | grep -qF '[REDACTED PRIVATE KEY]'
+echo "$out" | grep -qE 'RuleID:[[:space:]]+aws-access-token'
 
 test "$("$GL" dir "$W/work" --no-banner --exit-code 42 >/dev/null 2>&1; echo $?)" = 42
 rc=0; "$GL" dir "$W/work/nope" --no-banner >/dev/null 2>&1 || rc=$?
@@ -316,7 +326,8 @@ test "$rc" = 1
 test "$("$GL" dir "$W/work" --no-banner -b "$W/base.json" >/dev/null 2>&1; echo $?)" = 0
 HK="$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.ascii_letters+string.digits) for _ in range(30)))')"
 printf 'api_key="%s"\n' "$HK" >> "$W/work/app.py"
-"$GL" dir "$W/work" --no-banner -b "$W/base.json" 2>&1 | grep -q 'leaks found: 1'
+out="$("$GL" dir "$W/work" --no-banner -b "$W/base.json" 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 1'
 
 echo "$GH" | "$GL" stdin --no-banner >/dev/null 2>&1 && rc=0 || rc=$?
 test "$rc" = 1
@@ -341,15 +352,19 @@ HK="$(python3 -c 'import secrets,string;print("".join(secrets.choice(string.asci
   printf 'probe_secret = "%s" # gitleaks:allow\n' "$HK" # line 3, generic, inline-allowed
 } > "$W/app.py"
 
-"$GL" dir "$W" --no-banner 2>&1 | grep -q 'leaks found: 2'        # inline allow hides line 3
-"$GL" dir "$W" --no-banner --ignore-gitleaks-allow 2>&1 | grep -q 'leaks found: 3'
+out="$("$GL" dir "$W" --no-banner 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 2'        # inline allow hides line 3
+out="$("$GL" dir "$W" --no-banner --ignore-gitleaks-allow 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 3'
 
 # .gitleaksignore consumes report fingerprints (path:rule:startLine)
 printf '%s\n' "$W/app.py:aws-access-token:1" >  "$W/.gitleaksignore"
 printf '%s\n' "$W/app.py:github-pat:2"       >> "$W/.gitleaksignore"
-"$GL" dir "$W" --no-banner 2>&1 | grep -q 'no leaks found'
+out="$("$GL" dir "$W" --no-banner 2>&1 || true)"
+echo "$out" | grep -q 'no leaks found'
 # audit mode must defeat ignore files and inline allows alike
-"$GL" dir "$W" --no-banner --ignore-gitleaks-allow 2>&1 | grep -q 'leaks found: 3'
+out="$("$GL" dir "$W" --no-banner --ignore-gitleaks-allow 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 3'
 rm -rf "$W"
 echo "OK recipe2: inline allow, ignore-file fingerprints, audit flag"
 ```
@@ -388,7 +403,8 @@ description = "Probe rule for testing"
 regex = '''PROBE_FAKE_[A-Z0-9]{8}'''
 keywords = ["probe_fake"]
 EOF
-"$GL" dir "$S/data.txt" -c "$C/ext.toml" --no-banner 2>&1 | grep -q 'leaks found: 2'
+out="$("$GL" dir "$S/data.txt" -c "$C/ext.toml" --no-banner 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 2'
 
 printf '[[rules]\n' > "$C/broken.toml"
 test "$("$GL" dir "$S/data.txt" -c "$C/broken.toml" --no-banner >/dev/null 2>&1; echo $?)" = 1
@@ -416,7 +432,8 @@ echo "$out3" | grep -qE 'RuleID:[[:space:]]+target-rule'    # target-dir auto-pi
 test "$("$GL" dir "$S/target" --no-banner --enable-rule target-rule >/dev/null 2>&1; echo $?)" = 1
 rc=0; "$GL" dir "$S/target" --no-banner --enable-rule target-rule,bogus-id >/dev/null 2>&1 \
 || rc=$?; test "$rc" = 1
-"$GL" dir "$S/target" --no-banner --enable-rule target-rule,bogus-id 2>&1 | grep -q 'not found in rules'
+out="$("$GL" dir "$S/target" --no-banner --enable-rule target-rule,bogus-id 2>&1 || true)"
+echo "$out" | grep -q 'not found in rules'
 rm -rf "$C" "$S"
 echo "OK recipe3: -c replaces, extend restores, walls measured"
 ```
@@ -438,17 +455,21 @@ git -C "$R" -c user.email=probe@example.invalid -c user.name=probe commit -qam s
 
 # history holds the scrubbed leak; the worktree now passes dir mode
 test "$("$GL" git "$R" --no-banner >/dev/null 2>&1; echo $?)" = 1
-"$GL" git "$R" --no-banner 2>&1 | grep -q 'leaks found: 1'
+out="$("$GL" git "$R" --no-banner 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 1'
 test "$("$GL" dir "$R" --no-banner >/dev/null 2>&1; echo $?)" = 0
 
 # staged window sees the index, not history
 printf '%s\n' "$AK" > "$R/leaked.env"
 git -C "$R" add leaked.env
-"$GL" git "$R" --no-banner --staged 2>&1 | grep -q 'leaks found: 1'
+out="$("$GL" git "$R" --no-banner --staged 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 1'
 # unstaged window sees the worktree diff, not staged content
 git -C "$R" reset -q leaked.env
-"$GL" git "$R" --no-banner --staged 2>&1 | grep -q 'no leaks found'
-"$GL" git "$R" --no-banner --pre-commit 2>&1 | grep -q 'leaks found: 1'
+out="$("$GL" git "$R" --no-banner --staged 2>&1 || true)"
+echo "$out" | grep -q 'no leaks found'
+out="$("$GL" git "$R" --no-banner --pre-commit 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 1'
 
 # zero-commit repo: clean rc 0
 Z="$(mktemp -d)"
@@ -486,7 +507,8 @@ with zipfile.ZipFile(target, "w") as z:
     z.writestr("inner.txt", f"api_secret = {body}\n")
 EOF
 test "$("$GL" dir "$S/zipped" --no-banner >/dev/null 2>&1; echo $?)" = 0
-"$GL" dir "$S/zipped" --no-banner --max-archive-depth 1 2>&1 | grep -q 'leaks found: 1'
+out="$("$GL" dir "$S/zipped" --no-banner --max-archive-depth 1 2>&1 || true)"
+echo "$out" | grep -q 'leaks found: 1'
 
 # decode: base64'd secret found at the default depth, missed at depth 0
 mkdir -p "$S/decoded"
@@ -506,7 +528,8 @@ import sys
 target, secret = sys.argv[1], sys.argv[2]
 open(target, "w").write("x" * 1500000 + "\nkey = %s\n" % secret)
 EOF
-"$GL" dir "$S/big" --no-banner --max-target-megabytes 1 2>&1 | grep -q 'max_size=1MB'
+out="$("$GL" dir "$S/big" --no-banner --max-target-megabytes 1 2>&1 || true)"
+echo "$out" | grep -q 'max_size=1MB'
 test "$("$GL" dir "$S/big" --no-banner --max-target-megabytes 1 >/dev/null 2>&1; echo $?)" = 0
 rm -rf "$S"
 echo "OK recipe5: coverage traps, archive+decode depths, big-file fail-open"
