@@ -351,7 +351,7 @@ test "$rc" = 1
 rc=0; echo clean | "$GL" stdin --no-banner >/dev/null 2>&1 || rc=$?
 test "$rc" = 0
 rm -rf "$W"
-echo "OK recipe1: modes, exit codes, masking, baseline round-trip"
+echo "OK recipe1: modes, exit codes, redaction, baseline round-trip"
 ```
 
 ### Recipe 2 — suppression ladder: inline allow, .gitleaksignore, audit flag
