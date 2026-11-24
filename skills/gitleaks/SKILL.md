@@ -134,8 +134,10 @@ Order the options by blast radius: inline comment < ignore file < baseline repor
 
 1. **Inline `gitleaks:allow`** — append `# gitleaks:allow` on the **same line** as the
    match. The finding disappears for everyone unless you pass
-   **`--ignore-gitleaks-allow`**, the audit flag that defeats inline allow-comments
-   (measured: a suppressed line returns as a third finding).
+   **`--ignore-gitleaks-allow`**, the audit flag that defeats inline allow-comments.
+   Measured boundary: it defeats the **inline comments only** — `.gitleaksignore`
+   entries still suppress under the audit flag (a scan with two ignore-file fingerprints
+   and one inline-allowed leak reported `leaks found: 1` under the flag, not 3).
 2. **`.gitleaksignore`** — one fingerprint per line, resolved from the directory scanned
    (or relocated with `-i/--gitleaks-ignore-path`; the flag's help documents a file or a
    folder containing one — verify with a fixture if you depend on the relocation).
@@ -218,8 +220,10 @@ keywords = ["probe_fake"]        # cheap prefilter; one must appear in the line
 - `--enable-rule <id>[,<id>…]` reduces the run to those rule ids (its info line reads
   `INF Overriding enabled rules: <ids>`). **Fail-closed**: an unknown id aborts with
   `FTL Requested rule <id> not found in rules`, exit 1.
-- Config walls: missing file → `FTL`, exit 1; malformed TOML → `FTL`, exit 1; bad regex →
-  panic, exit 2.
+- Config walls: missing file → `FTL`, exit 1; malformed TOML → `FTL`, exit 1; TOML that
+  parses but a regex that does not compile → **panic, exit 2** (keep regexes syntactically
+  loadable to reach the compiler: a multiline-literal regex containing trailing
+  quote-runs dies at the TOML layer first).
 
 ## What dir mode really reads (and skips) — coverage traps
 
@@ -326,7 +330,7 @@ out="$("$GL" dir "$W/work" --no-banner -v --no-color 2>&1 || true)"
 echo "$out" | grep -qF "$GH"                       # findings are raw by default
 echo "$out" | grep -qE 'RuleID:[[:space:]]+aws-access-token'
 
-out="$("$GL" dir "$W/work" --no-banner --redact 2>&1 || true)"
+out="$("$GL" dir "$W/work" --no-banner -v --no-color --redact 2>&1 || true)"
 echo "$out" | grep -qF 'REDACTED'                  # bare --redact replaces match text
 echo "$out" | grep -qF "$GH" && exit 1 || true     # ...with nothing raw left
 
@@ -375,9 +379,9 @@ printf '%s\n' "$W/app.py:aws-access-token:1" >  "$W/.gitleaksignore"
 printf '%s\n' "$W/app.py:github-pat:2"       >> "$W/.gitleaksignore"
 out="$("$GL" dir "$W" --no-banner 2>&1 || true)"
 echo "$out" | grep -q 'no leaks found'
-# audit mode must defeat ignore files and inline allows alike
+# audit flag beats the inline allow, not the ignore file
 out="$("$GL" dir "$W" --no-banner --ignore-gitleaks-allow 2>&1 || true)"
-echo "$out" | grep -q 'leaks found: 3'
+echo "$out" | grep -q 'leaks found: 1'             # file fps still suppress; inline was beaten
 rm -rf "$W"
 echo "OK recipe2: inline allow, ignore-file fingerprints, audit flag"
 ```
@@ -425,7 +429,7 @@ cat > "$C/badregex.toml" <<'EOF'
 [[rules]]
 id = "bad"
 description = "bad regex probe"
-regex = '''PROBE_FAKE(('
+regex = '''PROBE_FAKE((x'''
 keywords = ["probe"]
 EOF
 test "$("$GL" dir "$S/data.txt" -c "$C/badregex.toml" --no-banner >/dev/null 2>&1; echo $?)" = 2
