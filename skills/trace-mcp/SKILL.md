@@ -14,13 +14,13 @@ platforms: [linux, macos, windows]
 `trace-mcp` indexes a repository into a local SQLite code graph (files, symbols, import/call/test-cover
 edges, routes, env keys) and serves that graph over MCP so an agent can *ask* instead of *read*:
 symbol search, outlines, call graphs, change-impact, security and quality answers in one tool call.
-Its server describes itself (measured, 3.44.10): *"Precomputed code graph for AI agents: symbol
-search, file outlines, call graphs, and change-impact analysis, served instead of raw file reads.
-Not a distributed-tracing or logging server."*
+Its project describes itself (npm + GitHub listing, measured on 3.44.11): *"Framework-aware code
+intelligence MCP server — 91 framework integrations, 81 languages, 72.7% fewer input tokens to
+review a pull request, comprehension at parity." Not a distributed-tracing or logging server.*
 
 Every behavior below was measured against a real installed build
 ([nikolai-vysotskyi/trace-mcp](https://github.com/nikolai-vysotskyi/trace-mcp), `npm i -g trace-mcp`,
-v3.44.10, Node 22.22; upstream MIT) by driving the server over stdio and running the CLI on a
+v3.44.11, Node 22.22; upstream MIT) by driving the server over stdio and running the CLI on a
 fixture repo; re-measure version-specific claims with `trace -v` and a one-shot `tools/list` before
 relying on them. This skill is original text written from the observed binary, not upstream
 documentation.
@@ -109,7 +109,7 @@ printf '%s\n%s\n%s\n' \
  | timeout 60 trace serve
 ```
 
-Measured handshake: `serverInfo` `{name:"trace", version:"3.44.10", title:"Trace — Code
+Measured handshake: `serverInfo` `{name:"trace", version:"3.44.11", title:"Trace — Code
 Intelligence"}`, capabilities `tools/resources/prompts`, shutdown on `stdin-end`.
 
 ### `trace init` deliberately writes agent config — audit first
@@ -137,7 +137,7 @@ MCP entry in the client config under key `trace`, and a routing block in agent i
 ## Tool surface: presets and the deferral gate
 
 Presets via `--preset` on `serve`, env `TRACE_MCP_PRESET`, or config `tools.preset`. Tools/list
-measured on 3.44.10, same session family:
+measured on 3.44.11, same session family:
 
 | preset | tools/list measured |
 |------------|---------------------|
@@ -150,19 +150,20 @@ measured on 3.44.10, same session family:
 | security | 36 |
 | architecture | 42 |
 | dev | 44 |
-| standard | 57 |
-| full | 180 |
+| standard | 56 |
+| full | 178 |
 
 - A preset is a **deferral, not a restriction**: tools outside it are registered but hidden from
-  `tools/list`. On the default preset exactly **151 tools** are deferred (measured:
+  `tools/list`. On the default preset exactly **149 tools** are deferred (measured:
   `load_tools` with no arguments returns `deferred_tools`), including `get_tests_for`,
   `get_untested_symbols`, `get_dead_code`, `scan_security`, `taint_analysis`, `get_request_flow`,
   `get_env_vars` — all reachable without changing the preset (doctrine below).
 - A typo'd or newer-than-installed preset name **falls back to `minimal`** with a warning naming
   the available presets (since v3.12 it intentionally fails *toward the cheap surface*).
-- `get_preset_info` reports its own `toolCount` numbers (minimal 20, standard 52, ...) — they
-  *disagree* with `tools/list` on every preset (always-on meta tools ride along in every one).
-  Trust the measured `tools/list`.
+- `get_preset_info` reports one flat registry snapshot (measured on 3.44.11: `registered_tools`
+  19, `deferred_tools` 149 — the `preset` argument is not echoed and `active_preset` stays
+  whatever `serve` was launched with) — the counts *disagree* with `tools/list` (29 on the same
+  build). Trust the measured `tools/list`.
 - Framework-conditional tools (`get_request_flow`, `get_component_tree`, `get_model_context`, ...)
   only serve a project whose framework was detected at index time — `get_project_map.frameworks`
   is the ground truth.
@@ -183,8 +184,9 @@ Deferred tools fail *differently* from unknown tools, and activation is subtle:
    `MCP error -32602: Tool <name> disabled` (measured identically for `get_request_flow` and
    `get_untested_symbols`).
 2. `tools/call` of `load_tools` with `{"tools":["..."]}` (or `{"preset":"review"}`) answers
-   `{"loaded":[...], "already_loaded":[], "unknown":["bogus_tool_xyz"], "blocked":[], "tools":[<full
-   schemas>]}` and emits `notifications/tools/list_changed`. Unknown names are reported, not fatal;
+   `{"loaded":[...], "already_loaded":[], "unknown":["bogus_tool_xyz"], "blocked":[],
+   "still_deferred":[], "hint":"...", "tools":[<full schemas>]}` (measured key set on 3.44.11) and
+   emits `notifications/tools/list_changed`. Unknown names are reported, not fatal;
    each loaded tool arrives with its full JSON schema — free argument discovery.
 3. Even after `load_tools` replies **loaded**, a direct `tools/call` of that tool still answers
    `disabled` and `tools/list` still lists the same 29 names (measured twice, including a re-list
@@ -299,12 +301,12 @@ out=$(printf '%s\n%s\n%s\n' \
  '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
  | timeout 60 trace serve || true)
 echo "$out" | grep -q '"name":"trace"' || { echo "serverInfo"; exit 1; }
-echo "$out" | grep -q '"version":"3.44.10"' || { echo "version drift: re-measure"; exit 1; }
+echo "$out" | grep -q '"version":"3.44.11"' || { echo "version drift: re-measure"; exit 1; }
 
-# 3 — preset ladder (29 default, 57 standard; adjust counts on version bump)
+# 3 — preset ladder (29 default, 56 standard; adjust counts on version bump)
 command -v trace >/dev/null 2>&1 || { npm install -g trace-mcp >/dev/null; }
 set -eu
-for spec in minimal:29 standard:57; do
+for spec in minimal:29 standard:56; do
   p="${spec%%:*}"; n="${spec##*:}"
   printf '%s\n%s\n%s\n' \
    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}' \
@@ -326,6 +328,7 @@ done
 set -eu
 command -v trace >/dev/null 2>&1 || { npm install -g trace-mcp >/dev/null; }
 f=$(mktemp -d); cd "$f"
+git init -q .   # trace add requires a project-root marker
 printf 'export const a = 1;\n' > src.ts
 trace add . >/dev/null 2>&1
 out=$(printf '%s\n%s\n%s\n' \
@@ -333,7 +336,8 @@ out=$(printf '%s\n%s\n%s\n' \
  '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"batch","arguments":{"calls":[{"tool":"get_dead_code","args":{"file_pattern":"src.ts"}}]}}}' \
  | timeout 90 trace serve || true)
-echo "$out" | grep -q '"tool":"get_dead_code"' || { echo "batch dispatch"; exit 1; }
+echo "$out" | grep -q 'batch_results' || { echo "batch envelope"; exit 1; }
+echo "$out" | grep -q 'get_dead_code' || { echo "batch dispatch"; exit 1; }
 echo "$out" | grep -q 'disabled' && { echo "batch unexpectedly gated"; exit 1; }
 echo "batch doctrine ok"
 
@@ -341,6 +345,7 @@ echo "batch doctrine ok"
 set -eu
 command -v trace >/dev/null 2>&1 || { npm install -g trace-mcp >/dev/null; }
 f=$(mktemp -d); cd "$f"
+git init -q .   # trace add requires a project-root marker
 printf 'def main():\n    return 1\n' > m.py
 trace add . --json >/dev/null 2>&1
 sout=$(trace index -f . 2>/dev/null || true)
