@@ -1,7 +1,7 @@
 ---
 name: grex
 version: 1.0.0
-description: "Use when test cases — log samples, filenames, field formats — must become a regex by example: grex. Covers the flag-placement trap (flags after the first test case silently become test cases at rc 0), always-on anchors, opt-in repetition detection with its min-repetitions/min-substring-length knobs, the (?i)/(?x)/\u{...} portability matrix across Python/JavaScript, `-f -` reading the filename from stdin, the rc-101 panic on empty input, and the pre-1.4.2 rc-0-on-error divergence."
+description: "Use when test cases — log samples, filenames, field formats — must become a regex by example: grex. Covers the flag-placement trap (flags after the first test case silently become test cases at rc 0), always-on anchors, opt-in repetition detection with its min-repetitions/min-substring-length knobs, the (?i)/(?x)/\\u{...} portability matrix across Python/JavaScript, `-f -` reading the filename from stdin, the rc-101 panic on empty input, and the pre-1.4.2 rc-0-on-error divergence."
 ---
 
 # grex — generate regular expressions from test cases, with the traps measured
