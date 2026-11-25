@@ -68,9 +68,10 @@ Some skills originate from other authors. Their original attribution is preserve
 | `tealdeer` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the official tealdeer v1.9.1 release binary (linux-x86_64-musl, sha256 verified against the release .sha256 sidecar), conda-forge 1.9.1 cross-checked with an md5-identical --help, and the Ubuntu noble apt 1.6.1 divergence rows measured from the .deb itself: six missing flags plus a --update that fails against the current upstream per-language ZIP layout; upstream dual MIT OR Apache-2.0, holder "Danilo Bargen and contributors" from LICENSE-MIT, skill text is original) | MIT |
 | `test-driven-development` | 1.0.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `tokei` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against tokei 15.0.0, cross-checked on 14.0.0 and 13.0.0 conda-forge builds; upstream dual MIT OR Apache-2.0, holder "Erin Power" from LICENCE-MIT) | MIT |
-| `trace-mcp` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against trace-mcp 3.38.0) | MIT |
+| `trace-mcp` | 2.0.0 | Hasan Albehadili (h190k; original — behavior verified live against trace-mcp 3.44.11; upstream Nikolai Vysotskyi/trace-mcp, MIT) | MIT |
 | `typos` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against typos-cli 1.51.1) | MIT |
 | `using-git-worktrees` | 1.0.0 | obra/superpowers (Jesse Vincent) | MIT |
+| `uv` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against PyPI uv 0.13.10; upstream Astral Software Inc./uv, dual MIT OR Apache-2.0, holder "Copyright (c) 2025 Astral Software Inc." from LICENSE-MIT) | MIT |
 | `verification-before-completion` | 1.1.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `watchexec` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the official watchexec 2.8.0 release binary, sha256-verified against the release SHA256SUMS, same-version conda-forge 2.8.0 build with md5-identical --help and completions, cross-checked on conda-forge 2.1.1/2.2.0 for the divergence row; upstream Apache-2.0, holder "Félix Saparelli, Matt Green" per crates/cli/Cargo.toml, skill text is original) | MIT |
 | `weather` | 1.0.0 | openclaw/openclaw (OpenClaw Foundation; adapted from its weather skill) | MIT |
