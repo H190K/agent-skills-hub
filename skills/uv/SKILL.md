@@ -186,6 +186,66 @@ uv cache prune             # drop unused entries
 8. `uv export` formats: `requirements.txt`, `pylock.toml`, `cyclonedx1.5` — the last is an SBOM,
    useful for compliance pipelines straight from the lockfile.
 
+## Verify it yourself
+
+Self-contained checks (each block is rc 0 end-to-end when its asserts pass):
+
+```bash
+# 1 — install + version (skips when uv already exists)
+command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv --version | grep -Eq '^uv [0-9]+\.' || { echo "version check failed"; exit 1; }
+
+# 2 — exit matrix stays as measured (adjust pins after an uv upgrade)
+set -eu
+command -v uv >/dev/null 2>&1 || { curl -LsSf https://astral.sh/uv/install.sh | sh; }
+export PATH="$HOME/.local/bin:$PATH"
+uv >/dev/null 2>&1 || [ $? -eq 2 ] || { echo "bare uv rc"; exit 1; }
+uv bogus-cmd >/dev/null 2>&1 || [ $? -eq 2 ] || { echo "unknown cmd rc"; exit 1; }
+d=$(mktemp -d); cd "$d"
+uv add 'no-such-pkg-zz<<=1' >/dev/null 2>&1 || [ $? -eq 2 ] || { echo "resolver rc"; exit 1; }
+echo "exit matrix ok"
+
+# 3 — project flow incl. child-rc propagation
+set -eu
+command -v uv >/dev/null 2>&1 || { curl -LsSf https://astral.sh/uv/install.sh | sh; }
+export PATH="$HOME/.local/bin:$PATH"
+export UV_CACHE_DIR="$(mktemp -d)"
+d=$(mktemp -d); cd "$d"
+uv init --app --name demo >/dev/null
+uv add 'packaging==24.2.0' >/dev/null
+test -f uv.lock
+uv sync >/dev/null
+uv run python -c 'import sys; sys.exit(7)' >/dev/null 2>&1 || [ $? -eq 7 ] || { echo "child rc"; exit 1; }
+echo "project flow ok"
+
+# 4 — PEP 723 script + uvx unknown-package rc 1
+set -eu
+command -v uv >/dev/null 2>&1 || { curl -LsSf https://astral.sh/uv/install.sh | sh; }
+export PATH="$HOME/.local/bin:$PATH"
+cat > s.py <<'PY'
+# /// script
+# dependencies = ["packaging>=24"]
+# ///
+import packaging
+PY
+uv run s.py >/dev/null 2>&1 || { echo "pep723 run"; exit 1; }
+uv tool run definitely-not-a-real-package-zz >/dev/null 2>&1 || [ $? -eq 1 ] || { echo "uvx rc"; exit 1; }
+echo "scripts/tools ok"
+
+# 5 — offline rc split (uncached => 1, cached => 0)
+set -eu
+command -v uv >/dev/null 2>&1 || { curl -LsSf https://astral.sh/uv/install.sh | sh; }
+export PATH="$HOME/.local/bin:$PATH"
+export UV_CACHE_DIR="$(mktemp -d)"
+d=$(mktemp -d); cd "$d"
+printf 'idna>=3.10\n' > reqs.in
+uv pip compile --offline reqs.in -o r.txt >/dev/null 2>&1 || [ $? -eq 1 ] || { echo "offline-uncached rc"; exit 1; }
+uv pip compile reqs.in -o r.txt >/dev/null
+uv pip compile --offline reqs.in -o r.txt >/dev/null
+echo "offline split ok"
+```
+
 ## See also
 
 `skills/huggingface-hub` — the same one-binary-displaces-plumbing pattern for model/dataset

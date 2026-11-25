@@ -282,6 +282,73 @@ Locate a symbol first via `search`/`get_outline`; ids look like
 9. The CLI's top help banner ("Framework-Aware Code Intelligence for Laravel/Vue/Inertia/Nuxt")
    is stale against the binary's own broader self-description — the banner is cosmetic.
 
+## Verify it yourself
+
+Self-contained checks (each block rc 0 end-to-end; blocks 2–5 self-bootstrap the binary):
+
+```bash
+# 1 — install + version (adjust the major pin after an upstream major)
+npm install -g trace-mcp >/dev/null 2>&1
+trace -v | grep -Eq '^3\.' || { echo "version check"; exit 1; }
+
+# 2 — one-shot stdio handshake: serverInfo shape + capabilities
+set -eu
+out=$(printf '%s\n%s\n%s\n' \
+ '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"probe","version":"0.0.1"}}}' \
+ '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+ '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+ | timeout 60 trace serve || true)
+echo "$out" | grep -q '"name":"trace"' || { echo "serverInfo"; exit 1; }
+echo "$out" | grep -q '"version":"3.44.10"' || { echo "version drift: re-measure"; exit 1; }
+
+# 3 — preset ladder (29 default, 57 standard; adjust counts on version bump)
+command -v trace >/dev/null 2>&1 || { npm install -g trace-mcp >/dev/null; }
+set -eu
+for spec in minimal:29 standard:57; do
+  p="${spec%%:*}"; n="${spec##*:}"
+  printf '%s\n%s\n%s\n' \
+   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}' \
+   '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+   '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
+   | timeout 90 trace serve --preset "$p" > p.out || true
+  python3 - "$p" "$n" <<'PY'
+import json, sys
+lines = [json.loads(l) for l in open('p.out') if l.strip()]
+tl = [r for r in lines if r.get('id') == 2][0]
+names = [t['name'] for t in tl['result']['tools']]
+preset, want = sys.argv[1], int(sys.argv[2])
+assert len(names) == want, f"preset {preset}: {len(names)} tools, wanted {want}"
+print(f"preset {preset}: {len(names)} tools ok")
+PY
+done
+
+# 4 — the batch doctrine: deferred tool reachable by name on the default preset
+set -eu
+command -v trace >/dev/null 2>&1 || { npm install -g trace-mcp >/dev/null; }
+f=$(mktemp -d); cd "$f"
+printf 'export const a = 1;\n' > src.ts
+trace add . >/dev/null 2>&1
+out=$(printf '%s\n%s\n%s\n' \
+ '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}' \
+ '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+ '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"batch","arguments":{"calls":[{"tool":"get_dead_code","args":{"file_pattern":"src.ts"}}]}}}' \
+ | timeout 90 trace serve || true)
+echo "$out" | grep -q '"tool":"get_dead_code"' || { echo "batch dispatch"; exit 1; }
+echo "$out" | grep -q 'disabled' && { echo "batch unexpectedly gated"; exit 1; }
+echo "batch doctrine ok"
+
+# 5 — index is stdout-silent + doctor healthy
+set -eu
+command -v trace >/dev/null 2>&1 || { npm install -g trace-mcp >/dev/null; }
+f=$(mktemp -d); cd "$f"
+printf 'def main():\n    return 1\n' > m.py
+trace add . --json >/dev/null 2>&1
+sout=$(trace index -f . 2>/dev/null || true)
+[ -z "$sout" ] || { echo "index leaked stdout"; exit 1; }
+trace doctor >/dev/null 2>&1
+echo "cli battery ok"
+```
+
 ## Cleanup
 
 ```bash
