@@ -319,7 +319,7 @@ cd "$D/r"
 echo base > README.md; git add -A; git commit -qm c1
 mkdir data
 printf 'TOKEN=FAKE-PLATYPUS-CREDENTIAL-9876543210abcdef\n' >data/config.env
-git add -A; git commit -qm 'c2 leaked token'
+git add -A; git commit -qm 'c2 leaked token FAKE-PLATYPUS-CREDENTIAL-9876543210abcdef'
 printf 'FAKE-PLATYPUS-CREDENTIAL-9876543210abcdef==>SCRUBBED-BY-RULE\n' >"$D/rules.txt"
 python3 -m venv "$D/p"; "$D/p/bin/pip" -q install git-filter-repo
 git clone -q "$D/r" "$D/cl"
