@@ -80,7 +80,7 @@ pre-trust directories via `config.toml` in
 ```
 [whitelist]
 exact = [ "/srv/app/env" ]
-prefix = [ "/home/dev/work/" ]
+prefix = [ "/srv/dev/" ]
 ```
 
 Measured on 2.38.2: entries listed under `exact` or `prefix` inside
@@ -199,7 +199,9 @@ OUT=$(direnv exec . true 2>&1 || true); echo "$OUT" | grep -F 'is blocked'
 direnv allow
 [ "$(direnv exec . bash -c 'echo $FOO')" = hello2 ] && echo "re-allow after edit"
 cd "$T"
-bash -c "cd '$T/proj'; eval "\$(direnv export bash)"; echo "in: FOO=\$FOO"; cd '$T'; eval "\$(direnv export bash)"; echo "out: FOO=\${FOO:-unset}"" | tee /dev/stderr | grep -F 'out: FOO=unset'
+OUT2=$( ( cd "$T/proj" && eval "$(direnv export bash)" && echo "in: FOO=$FOO"; cd "$T" && eval "$(direnv export bash)" && echo "out: FOO=${FOO:-unset}" ) 2>/dev/null || true )
+echo "$OUT2"
+echo "$OUT2" | grep -F 'out: FOO=unset'
 echo OK-recipe-2
 ```
 
@@ -250,7 +252,9 @@ printf 'v1
 OUT=$(direnv exec . bash -c 'echo $W'); [ "$OUT" = v1 ] && echo "initial watch load"
 printf 'v2
 ' > data.txt
-bash -c "cd '$PWD'; eval "\$(direnv export bash)"; echo "W=\$W"" | grep -F 'W=v2' && echo "watched-file change reloaded on next export"
+OUT3=$( eval "$(direnv export bash)" && echo "W=$W" 2>/dev/null || true )
+echo "$OUT3"
+echo "$OUT3" | grep -F 'W=v2'
 echo OK-recipe-4
 ```
 
