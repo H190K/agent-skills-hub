@@ -1,7 +1,7 @@
 ---
 name: trace-mcp
 description: "Use when an agent repeatedly reads the same repo structure — symbol search, outlines, call/import graphs, test-coverage gaps, change-impact, quality gates or security scans should come out of a precomputed code graph over MCP instead of file reads. Covers install traps, indexing/coverage traps, the preset/deferral surface, the batch call doctrine, and the server + CLI exit-code matrix; measured live on the installed binary."
-version: 2.0.0
+version: 2.0.1
 author: H190K (original; upstream Nikolai Vysotskyi/trace-mcp, MIT; behavior verified live)
 license: MIT
 platforms: [linux, macos, windows]
@@ -14,13 +14,13 @@ platforms: [linux, macos, windows]
 `trace-mcp` indexes a repository into a local SQLite code graph (files, symbols, import/call/test-cover
 edges, routes, env keys) and serves that graph over MCP so an agent can *ask* instead of *read*:
 symbol search, outlines, call graphs, change-impact, security and quality answers in one tool call.
-Its project describes itself (npm + GitHub listing, measured on 3.44.11): *"Framework-aware code
+Its project describes itself (npm + GitHub listing, measured on 3.44.14): *"Framework-aware code
 intelligence MCP server — 91 framework integrations, 81 languages, 72.7% fewer input tokens to
 review a pull request, comprehension at parity." Not a distributed-tracing or logging server.*
 
 Every behavior below was measured against a real installed build
 ([nikolai-vysotskyi/trace-mcp](https://github.com/nikolai-vysotskyi/trace-mcp), `npm i -g trace-mcp`,
-v3.44.11, Node 22.22; upstream MIT) by driving the server over stdio and running the CLI on a
+v3.44.14, Node 22.22; upstream MIT) by driving the server over stdio and running the CLI on a
 fixture repo; re-measure version-specific claims with `trace -v` and a one-shot `tools/list` before
 relying on them. This skill is original text written from the observed binary, not upstream
 documentation.
@@ -109,7 +109,7 @@ printf '%s\n%s\n%s\n' \
  | timeout 60 trace serve
 ```
 
-Measured handshake: `serverInfo` `{name:"trace", version:"3.44.11", title:"Trace — Code
+Measured handshake: `serverInfo` `{name:"trace", version:"3.44.14", title:"Trace — Code
 Intelligence"}`, capabilities `tools/resources/prompts`, shutdown on `stdin-end`.
 
 ### `trace init` deliberately writes agent config — audit first
@@ -137,7 +137,7 @@ MCP entry in the client config under key `trace`, and a routing block in agent i
 ## Tool surface: presets and the deferral gate
 
 Presets via `--preset` on `serve`, env `TRACE_MCP_PRESET`, or config `tools.preset`. Tools/list
-measured on 3.44.11, same session family:
+measured on 3.44.14, same session family:
 
 | preset | tools/list measured |
 |------------|---------------------|
@@ -160,7 +160,7 @@ measured on 3.44.11, same session family:
   `get_env_vars` — all reachable without changing the preset (doctrine below).
 - A typo'd or newer-than-installed preset name **falls back to `minimal`** with a warning naming
   the available presets (since v3.12 it intentionally fails *toward the cheap surface*).
-- `get_preset_info` reports one flat registry snapshot (measured on 3.44.11: `registered_tools`
+- `get_preset_info` reports one flat registry snapshot (measured on 3.44.14: `registered_tools`
   19, `deferred_tools` 149 — the `preset` argument is not echoed and `active_preset` stays
   whatever `serve` was launched with) — the counts *disagree* with `tools/list` (29 on the same
   build). Trust the measured `tools/list`.
@@ -185,7 +185,7 @@ Deferred tools fail *differently* from unknown tools, and activation is subtle:
    `get_untested_symbols`).
 2. `tools/call` of `load_tools` with `{"tools":["..."]}` (or `{"preset":"review"}`) answers
    `{"loaded":[...], "already_loaded":[], "unknown":["bogus_tool_xyz"], "blocked":[],
-   "still_deferred":[], "hint":"...", "tools":[<full schemas>]}` (measured key set on 3.44.11) and
+   "still_deferred":[], "hint":"...", "tools":[<full schemas>]}` (measured key set on 3.44.14) and
    emits `notifications/tools/list_changed`. Unknown names are reported, not fatal;
    each loaded tool arrives with its full JSON schema — free argument discovery.
 3. Even after `load_tools` replies **loaded**, a direct `tools/call` of that tool still answers
@@ -301,7 +301,7 @@ out=$(printf '%s\n%s\n%s\n' \
  '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' \
  | timeout 60 trace serve || true)
 echo "$out" | grep -q '"name":"trace"' || { echo "serverInfo"; exit 1; }
-echo "$out" | grep -q '"version":"3.44.11"' || { echo "version drift: re-measure"; exit 1; }
+echo "$out" | grep -q '"version":"3.44.14"' || { echo "version drift: re-measure"; exit 1; }
 
 # 3 — preset ladder (29 default, 56 standard; adjust counts on version bump)
 command -v trace >/dev/null 2>&1 || { npm install -g trace-mcp >/dev/null; }
