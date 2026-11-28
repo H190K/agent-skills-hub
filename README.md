@@ -4,7 +4,7 @@ Drop-in **agent skills** for Claude Code, OpenAI Codex, and OpenCode. One source
 folder per skill, in the `SKILL.md` format all three agents already read.
 
 - **Pure markdown.** No scripts, no build step, no dependencies. Clone it and read it.
-- **73 skills**, each self-contained and framework-neutral
+- **74 skills**, each self-contained and framework-neutral
 - **MIT licensed**, upstream authors credited per skill
 - **Kept current** — reviewed and revised regularly; see [How this stays current](#how-this-stays-current)
 
@@ -65,6 +65,7 @@ folder per skill, in the `SKILL.md` format all three agents already read.
 | [`research`](skills/research/SKILL.md) | Research tools, services, APIs and pricing with parallel sourcing. | `1.5.0` |
 | [`ripgrep`](skills/ripgrep/SKILL.md) | Repo-wide content search with `rg` — the ignore-file filter ladder (`-u`/`-uu`/`-uuu`), the requires-a-git-repo `.gitignore` rule vs `.ignore` everywhere, include globs that bypass ignore filters while type filters only bypass hidden, piped-vs-TTY output defaults, `-c` vs `--count-matches`, `-o -r` capture templates, `--json`/`--stats`, fail-open config files and rc taxonomy. Measured live on ripgrep 15.2.0. | `1.0.0` |
 | [`sd`](skills/sd/SKILL.md) | Find-and-replace in files and piped streams — the low-drama sed alternative with in-place-by-default edits (no `-i`, no prompt), the 1.1 line-by-line default vs `-A` whole-file mode, capture-group adjacency errors, the version lie on the 1.1.0 release binaries and fail-closed batch semantics. Measured live on sd v1.1.0. | `1.0.0` |
+| [`shfmt`](skills/shfmt/SKILL.md) | Format, parse, or syntax-check bash/posix/mksh/bats/zsh scripts - tab-indent default (not 2 spaces), any printer flag silently disables EditorConfig mode, walk-up discovery with the single-file `ignore` bypass and `--apply-ignore`, the six measured `-s` simplifications, dialect auto-detection ladder with shebang-posix inference (`.sh` still pins bash on this release), walk safety (parse-error files left byte-identical by `-l -w`), `--to-json` typed trees, and a stricter-than-`bash -n` parse check. Measured live on the official v3.14.1 release binary (sha256 vs the GitHub per-asset digest - upstream ships no checksums file; conda-forge `go-shfmt` parity). | `1.0.0` |
 | [`simplify-code`](skills/simplify-code/SKILL.md) | Three narrow parallel reviewers (reuse, quality, efficiency) over the current diff, then apply only the fixes that survive verification. | `1.0.0` |
 | [`sketch`](skills/sketch/SKILL.md) | Throwaway HTML mockups — build 2–3 design variants and compare them. | `1.1.0` |
 | [`spike`](skills/spike/SKILL.md) | Throwaway experiments that answer a feasibility question with a verdict before any real build. | `1.0.0` |
