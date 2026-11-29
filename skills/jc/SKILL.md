@@ -34,7 +34,7 @@ path, plus the project URL and a copyright line.
 ```bash
 dig www.google.com | jc --dig
 cat /proc/meminfo | jc --proc
-echo 'user:x:1000:1000::/home/user:/bin/bash' | jc --passwd
+echo 'user:x:1000:1000::/users/user:/bin/bash' | jc --passwd
 ```
 
 **Magic syntax** - jc runs the command (or reads the `/proc` file) itself:
@@ -141,7 +141,7 @@ Typed and raw modes, asserted (needs `jq`):
 ```bash
 set -e
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-printf 'root:x:0:0:root:/root:/bin/bash\nuser:x:1000:1000::/home/user:/bin/zsh\n' > "$tmp/p.txt"
+printf 'root:x:0:0:root:/root:/bin/bash\nuser:x:1000:1000::/users/user:/bin/zsh\n' > "$tmp/p.txt"
 jq -e '.[0].uid == 0 and .[0].shell == "/bin/bash"' <<< "$(jc --passwd < "$tmp/p.txt")" > /dev/null
 jq -e '.[0].uid == "0"' <<< "$(jc -r --passwd < "$tmp/p.txt")" > /dev/null
 echo "recipe-1-ok"
@@ -167,7 +167,7 @@ Line slices, both directions, with the shape validated:
 set -e
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 for i in 0 1 2 3 4 5 6 7 8 9; do
-  printf "user%s:x:100%s:10:::/home/u%s:/bin/sh\n" "$i" "$i" "$i"
+  printf "user%s:x:100%s:10:::/users/u%s:/bin/sh\n" "$i" "$i" "$i"
 done > "$tmp/list.txt"
 test "$(jc 2:4 --passwd < "$tmp/list.txt" | jq -r '.[].username' | tr '\n' ' ')" = "user2 user3 "
 test "$(jc -2: --passwd < "$tmp/list.txt" | jq -r '.[].username' | tr '\n' ' ')" = "user8 user9 "
