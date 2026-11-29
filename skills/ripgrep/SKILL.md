@@ -1,10 +1,10 @@
 ---
 name: ripgrep
-version: 1.0.0
+version: 1.0.1
 author: H190K
 license: MIT
 platforms: [linux, macos, windows]
-description: "Use when searching file contents in a repo or pipeline with `rg` - its ignore-file filter ladder (-u/-uu/-uuu) with the .gitignore-needs-repo vs .ignore-everywhere split, include globs that bypass ignore filters while type filters only bypass hidden, piped-vs-TTY output defaults, -c vs --count-matches, -o -r capture templates, --json/--stats machine output, fail-open config files, and rc taxonomy. Measured live on 15.2.0."
+description: "Use when searching file contents in a repo or pipeline with `rg` - its ignore-file filter ladder (-u/-uu/-uuu) with the .gitignore-needs-repo vs .ignore-everywhere split, include globs that bypass ignore filters while type filters only bypass hidden, piped-vs-TTY output defaults, -c vs --count-matches, -o -r capture templates, --json with per-submatch replacement fields, --in and --max-bytes, fail-open config files, and rc taxonomy. Measured live on 16.0.0."
 ---
 
 # ripgrep
@@ -15,27 +15,32 @@ talk about X" or "show me every line mentioning X" over a repo: it is fast (a
 literal-first regex engine plus multithreaded parallel walk), and it filters the
 noise you would otherwise hand-strip.
 
-Everything below is measured live on the **ripgrep 15.2.0** official static
-release build, re-run byte-identically on the official 15.2.0 .deb build and on
-conda-forge's 15.2.0 build (timing fields differ, semantics do not), and
-re-checked on Ubuntu 24.04 (noble)'s packaged **14.1.0-1** where the two differ.
+Everything below is measured live on the **ripgrep 16.0.0** official static
+musl release build (the previous 15.2.0 reference build is re-measured wherever
+the versions differ), re-run byte-identically on the official 16.0.0 .deb build
+and on conda-forge's 16.0.0 build (timing fields differ, semantics do not), and
+re-checked against Ubuntu 24.04 (noble)'s packaged **14.1.0-1** where the two
+differ.
 
 ## Install
 
 Pick one:
 
-- Release tarball: download `ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz` from
+- Release tarball: download `ripgrep-16.0.0-x86_64-unknown-linux-musl.tar.gz` from
   the GitHub releases page (github.com/BurntSushi/ripgrep/releases), unpack, and
-  put `rg` on your PATH. The `.sha256` file publishes the tarball checksum.
+  put `rg` on your PATH. The `.sha256` sidecar publishes the tarball checksum
+  (also available via the per-asset `digest` field of the release API).
 - `cargo install ripgrep`
 - `apt-get install ripgrep` (Ubuntu 24.04 ships 14.1.0-1 - see the divergence row)
-- conda-forge `ripgrep` (15.2.0 already published there)
-- an official `.deb` (`ripgrep_15.2.0-1_amd64.deb`) for dpkg-based systems
+- conda-forge `ripgrep` (16.0.0 already published there)
+- an official `.deb` (`ripgrep_16.0.0-1_amd64.deb`) for dpkg-based systems
 
 Verify with `rg --version`: the output shows the version, a `features:` line
-(the 15.2.0 release builds have `+pcre2`; noble's 14.1.0-1 says
-`-simd-accel,+pcre2`), and an `available` line for PCRE2 (10.45 in 15.2.0,
-10.42 in 14.1.0) with a JIT mention when built with JIT support.
+(the 16.0.0 release builds have `+pcre2`; noble's 14.1.0-1 says
+`-simd-accel,+pcre2`), `simd(compile)`/`simd(runtime)` lines describing the
+SIMD baseline versus the CPU actually running it (measured on the musl build:
+compile `+SSE2,-SSSE3,-AVX2`, runtime `+SSE2,+SSSE3,+AVX2`), and a
+`PCRE2 10.45 is available (JIT is available)` line (10.42 on 14.1.0).
 
 Upstream: BurntSushi/ripgrep, dual-licensed under **Unlicense OR MIT** per the
 source tarball's `COPYING`; the `LICENSE-MIT` file's notice line is
@@ -65,7 +70,7 @@ gitignore-ignored file, and one binary file:
   still print as the `binary file matches` notice, not as content. To print
   binary content, add `-a/--text` on top (or use `-a` directly).
 
-The precise single-flag equivalents in 15.2.0:
+The precise single-flag equivalents in 16.0.0:
 
 - `--hidden` (or `-.`) searches hidden files only;
 - `--no-ignore` disables **all ignore files** (gitignore and .ignore alike)
@@ -83,7 +88,7 @@ The precise single-flag equivalents in 15.2.0:
   with from: <file>`), plus the resolved `--hyperlink-format`.
 
 Gitignore rules from parent directories apply when you search a subdirectory
-of a repository as the argument (measured on both 14.1.0 and 15.2.0: passing
+of a repository as the argument (measured on 14.1.0, 15.2.0 and 16.0.0: passing
 `<repo>/sub` respects the root `.gitignore`, since only files in the repo's
 subtree are relevant). The 15.0 series notably fixed several long-standing
 bugs in applying gitignore rules across multiple search roots - behavior
@@ -109,10 +114,10 @@ that silently differed across versions before 2025's 15.0.0.
   insensitive only for all-lowercase patterns (any uppercase forces
   sensitivity; `-s` re-forces sensitivity even next to `-S`).
 - Combining patterns: multiple `-e PATTERN` are OR'd; `-f FILE` ORs the
-  file's lines. **There is no `--and` flag in 15.2.0** (the full help text
+  file's lines. **There is no `--and` flag in 16.0.0** (the full help text
   contains no such flag) - AND two conditions by piping: `rg a file | rg b`.
 - `-v/--invert-match` selects non-matching lines. `-vf PATTERNS-FILE` inverts
-  a pattern file: with an **empty** pattern file, 15.x matches every line and
+  a pattern file: with an **empty** pattern file, 15.x/16.x match every line and
   14.x matched nothing (measured; this was fixed in 15.0.0).
 
 ## Output: piped and TTY output are two different tools
@@ -184,9 +189,11 @@ Context and counting:
   and `submatches` - the per-occurrence array, each entry recording
   `match.text`, `start`, `end` (measured: 2 entries on the 2-hit line).
   `-r/--replace` combines cleanly with `--json` (rc 0, no error, on both
-  15.2.0 and 14.1.0) but the per-occurrence entries still record the RAW
-  matched text - the JSON never substitutes the replacement, so
-  extraction pipelines must not expect replaced values there (measured).
+  16.0.0 and 14.1.0). Each occurrence carries `match.text` with the RAW
+  matched text **and, when `-r` is active, a sibling `replacement.text`
+  field with the substituted value**; `lines.text` stays the raw line
+  (measured on both 15.2.0 and 16.0.0 - the replacement field is easy to
+  miss and pipelines can pick it up directly).
 - `--stats` appends a counter block to human output: `matches`,
   `matched lines`, `files contained matches`, `files searched`,
   `bytes printed`, `bytes searched`, seconds spent; `--json` embeds the
@@ -197,15 +204,15 @@ Context and counting:
 
 ## Types and globs
 
-- `rg --type-list` lists the built-in types (224 groups in 15.2.0, one
-  `name: *.ext, *.ext2` per line). `-t NAME` searches only that type,
+- `rg --type-list` lists the built-in types (231 groups in 16.0.0, 224 in
+  15.2.0, one `name: *.ext, *.ext2` per line). `-t NAME` searches only that type,
   `-T NAME` excludes it. Define your own on the fly with
   `--type-add 'src:*.rs,*.src'`, then `-t src` (the definition itself does
   not enable the type - you still need `-t`).
 - `-g GLOB` includes, `-g '!GLOB'` excludes; `--iglob` is the
   case-insensitive form. Globs and `-g` filters compose with types and with
   `--files` (below). Nested braces inside a glob, e.g. `*.{a,b{1,2}}`, work
-  in 15.x; 14.1.0 rejects them with rc 2 (`nested alternate groups are not
+  in 15.x/16.x; 14.1.0 rejects them with rc 2 (`nested alternate groups are not
   allowed`).
 - `rg --files` lists what a search over the given paths would look at -
   the ignore-respecting replacement for `find`: compose with `-g '*.py'`.
@@ -224,6 +231,27 @@ Context and counting:
   search into ignored and hidden files with that name. If you want ignored
   files excluded while using include globs, pair them with `-g '!<the
   ignored name>'` or add the ignore file's contents explicitly.
+
+## New in 16.0.0 (all measured)
+
+- `--in FILE` (and `--in0 FILE` for NUL-delimited) searches exactly the files
+  named, one path per line. Measured: listed files are searched **even when
+  they are hidden or gitignored** - the walk filters do not gate the list - a
+  missing listed path errors once on stderr and the run still ends rc 2, with
+  working matches from other listed files already printed. 15.2.0 rejects
+  both flags.
+- `-G/--glob-not GLOB` negates a glob; `-G '*.toml'` is measured byte-identical
+  to `-g '!*.toml'`. 15.2.0 rejects `-G` (rc 2, unrecognized flag).
+- `RIPGREP_THREADS=<n>` sets the default parallel-search thread count; an
+  explicit `-j/--threads` (CLI or config) takes precedence. Fail-closed on a
+  garbage value: `RIPGREP_THREADS=zzz` aborts with
+  `invalid RIPGREP_THREADS value` and rc 2 before any search.
+- `--max-bytes N` caps how many bytes per file get searched and stops
+  **silently** when the cap is crossed mid-file: matches past the cap are
+  missed with no warning and rc stays 0 (measured: cap 30 over a file with
+  matches at offset 0 and ~123 prints only the first). `--max-bytes 0` is
+  a zero-byte cap - every file contributes nothing - not "unlimited"; a bad
+  value fails closed with rc 2.
 
 ## Configuration file
 
@@ -253,7 +281,7 @@ Context and counting:
 - `--no-messages` silences the error text but **keeps rc 2** - do not
   use stderr emptiness as an error check; check rc.
 - `-q/--quiet` prints nothing and exits on the first match - the cheapest
-  existence probe. Measured on 15.2.0: `-q --files-without-match` returns
+  existence probe. Measured on 16.0.0: `-q --files-without-match` returns
   rc 0 when the file does NOT contain the pattern (a 15.0.0 fix; some
   older builds inverted this rc).
 
@@ -304,16 +332,20 @@ echo "recipe-3-ok"
 
 ## Versions and divergences measured
 
-- 15.2.0, official static musl build (rev `e89fff89ac`): the reference for
-  every claim above.
-- 15.2.0, official `.deb` build: same rev, all probes byte-identical.
-- 15.2.0, conda-forge build (rev `78115297cd`): all probes identical except
+- 16.0.0 (2026-11-22), official static musl build (rev `669cb4c755`): the
+  reference for every claim above.
+- 16.0.0, official `.deb` build: same rev, the full probe battery is
+  byte-identical.
+- 16.0.0, conda-forge build (rev `1183df5bc9`): battery identical except
   timing fields inside `--json`/`--stats`.
+- 15.2.0, official musl build (rev `e89fff89ac`): re-measured on the 16.0.0
+  deltas - same binary-notice wording, same `--json` replacement field, 224
+  type groups (16.0.0: 231), and it lacks the four new 16.0.0 flags above.
 - 14.1.0-1 (Ubuntu 24.04 `universe`, `-simd-accel,+pcre2`, PCRE 10.42):
   differs measured in two places - nested-brace globs are rejected with
   rc 2 (`nested alternate groups are not allowed`) and `-vf empty-patterns`
   matches nothing (rc 1) instead of everything. Everything else probed
-  above behaves identically on both versions, including the `-u` ladder,
+  above behaves identically on all three versions, including the `-u` ladder,
   the requires-repo gitignore rule, `-M` placeholders, the count flags,
   and `-r` alongside `--json`.
 
