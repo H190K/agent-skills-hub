@@ -41,6 +41,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `humanizer` | 1.0.0 | blader/humanizer (Siqi Chen) | MIT |
 | `hyperfine` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against hyperfine 2.0.0, cross-checked on 1.19.0 and the Ubuntu 1.18.0 distro build) | MIT |
 | `jaq` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against jaq 3.1.2, jaq 2.3.0, and jq 1.8.2) | MIT |
+| `jc` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against jc 1.26.3 (PyPI install into a fresh venv; conda-forge 1.26.2 one patch behind at write time); upstream MIT per the repo LICENSE.md, "Copyright (c) 2020 Kelly Brazil"; skill text is original; recipes require jq) | MIT |
 | `jq` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against jq 1.8.2) | MIT |
 | `just` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against just 1.59.0 and the Ubuntu 1.21.0 distro build) | MIT |
 | `lefthook` | 1.0.0 | Arkweid / Evil Martians (evilmartians/lefthook; original — behavior verified live against the official lefthook 2.2.2 release binary) | MIT |
@@ -59,7 +60,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `python-debugging` | 1.1.0 | Hasan Albehadili (h190k) | MIT |
 | `requesting-code-review` | 1.1.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `research` | 1.5.0 | Hasan Albehadili (h190k) | MIT |
-| `ripgrep` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against ripgrep 15.2.0 (official musl release + official .deb, cross-checked identical on conda-forge 15.2.0) and on the Ubuntu 24.04 noble 14.1.0-1 build for the measured divergence row; upstream dual Unlicense OR MIT per the source tarball COPYING, LICENSE-MIT holder "Copyright (c) 2015 Andrew Gallant"; skill text is original) | MIT |
+| `ripgrep` | 1.0.1 | Hasan Albehadili (h190k; original — behavior verified live against ripgrep 16.0.0 (official musl release + official .deb, cross-checked identical on conda-forge 16.0.0) and on the Ubuntu 24.04 noble 14.1.0-1 build for the measured divergence row; upstream dual Unlicense OR MIT per the source tarball COPYING, LICENSE-MIT holder "Copyright (c) 2015 Andrew Gallant"; skill text is original) | MIT |
 | `sd` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against sd v1.1.0, cross-checked on the v1.0.0 release and the Ubuntu 24.04 distro sd 1.0.0-2 build; upstream MIT, holder "Gregory" from the source-tarball LICENSE) | MIT |
 | `shfmt` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the official mvdan/sh v3.14.1 release binary, sha256 verified against the GitHub per-asset API digest (upstream ships no checksums file), conda-forge go-shfmt 3.14.1 parity; upstream BSD-3-Clause, holder "Copyright (c) 2016, Daniel Martí" from the repo LICENSE, skill text is original) | MIT |
 | `simplify-code` | 1.0.0 | Hasan Albehadili (h190k) | MIT |
