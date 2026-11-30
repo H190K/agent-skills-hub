@@ -4,7 +4,7 @@ Drop-in **agent skills** for Claude Code, OpenAI Codex, and OpenCode. One source
 folder per skill, in the `SKILL.md` format all three agents already read.
 
 - **Pure markdown.** No scripts, no build step, no dependencies. Clone it and read it.
-- **75 skills**, each self-contained and framework-neutral
+- **76 skills**, each self-contained and framework-neutral
 - **MIT licensed**, upstream authors credited per skill
 - **Kept current** — reviewed and revised regularly; see [How this stays current](#how-this-stays-current)
 
@@ -63,6 +63,7 @@ folder per skill, in the `SKILL.md` format all three agents already read.
 | [`prompt-engineering`](skills/prompt-engineering/SKILL.md) | Write prompts other agents can execute without questions — structure, acceptance tests, safety rules. | `1.0.0` |
 | [`python-debugging`](skills/python-debugging/SKILL.md) | Debug Python with pdb and debugpy — breakpoints, post-mortem, attaching to a live process. | `1.1.0` |
 | [`requesting-code-review`](skills/requesting-code-review/SKILL.md) | Get a fresh-context review of completed work via a subagent — review package, reviewer template, severity re-grading. | `1.1.0` |
+| [`rclone`](skills/rclone/SKILL.md) | Copy, sync, mirror and verify files with one static binary — zero-config local paths, sync's delete doctrine with `--backup-dir` safety, the fixed include-before-exclude filter order (`--filter` files keep file order), the three symlink behaviors, exit codes 0–11, `hashsum --checkfile` release verification, bisync's cold-start refusal. Measured live on the v1.76.0 release binary. | `1.0.0` |
 | [`research`](skills/research/SKILL.md) | Research tools, services, APIs and pricing with parallel sourcing. | `1.5.0` |
 | [`ripgrep`](skills/ripgrep/SKILL.md) | Repo-wide content search with `rg` — the ignore-file filter ladder (`-u`/`-uu`/`-uuu`), the requires-a-git-repo `.gitignore` rule vs `.ignore` everywhere, include globs that bypass ignore filters while type filters only bypass hidden, piped-vs-TTY output defaults, `-c` vs `--count-matches`, `-o -r` capture templates, `--json` with per-submatch replacement fields, `--in` file-list searching, `--max-bytes`, fail-open config files and rc taxonomy. Measured live on ripgrep 16.0.0. | `1.0.1` |
 | [`sd`](skills/sd/SKILL.md) | Find-and-replace in files and piped streams — the low-drama sed alternative with in-place-by-default edits (no `-i`, no prompt), the 1.1 line-by-line default vs `-A` whole-file mode, capture-group adjacency errors, the version lie on the 1.1.0 release binaries and fail-closed batch semantics. Measured live on sd v1.1.0. | `1.0.0` |
