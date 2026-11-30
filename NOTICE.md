@@ -59,6 +59,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `prompt-engineering` | 1.0.0 | Hasan Albehadili (h190k) | MIT |
 | `python-debugging` | 1.1.0 | Hasan Albehadili (h190k) | MIT |
 | `requesting-code-review` | 1.1.0 | obra/superpowers (Jesse Vincent) | MIT |
+| `rclone` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against rclone v1.76.0 (official .deb release, sha256-verified against upstream SHA256SUMS and the per-asset API digest, cross-checked current on conda-forge rclone 1.76.0); skill text is original) | MIT |
 | `research` | 1.5.0 | Hasan Albehadili (h190k) | MIT |
 | `ripgrep` | 1.0.1 | Hasan Albehadili (h190k; original — behavior verified live against ripgrep 16.0.0 (official musl release + official .deb, cross-checked identical on conda-forge 16.0.0) and on the Ubuntu 24.04 noble 14.1.0-1 build for the measured divergence row; upstream dual Unlicense OR MIT per the source tarball COPYING, LICENSE-MIT holder "Copyright (c) 2015 Andrew Gallant"; skill text is original) | MIT |
 | `sd` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against sd v1.1.0, cross-checked on the v1.0.0 release and the Ubuntu 24.04 distro sd 1.0.0-2 build; upstream MIT, holder "Gregory" from the source-tarball LICENSE) | MIT |
