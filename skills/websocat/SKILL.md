@@ -1,7 +1,7 @@
 ---
 name: websocat
 version: 1.0.0
-description: "Use when probing, testing, or bridging a WebSocket endpoint from a CLI: install the static websocat binary and verify it (no checksums sidecar), pick between simple-client, -s relay server, and two-address advanced specs, drive the EOF/close/message-mode matrix (-1 vs --oneshot, -n vs -E, text/binary/null framing, -B split vs -S drop), add headers, auth and subprotocols (dodging the --basic-auth double-encoding trap), serve fan-out with broadcast:, and triage its all-errors-exit-1 taxonomy. Use when a ws:// endpoint needs a curl-like probe or a socket bridge."
+description: "Use when probing, testing, or bridging a WebSocket endpoint from a CLI: install the static websocat binary and verify it (no checksums sidecar), drive the EOF/close/message-mode matrix (-1 vs --oneshot, -n vs -E, text/binary/null framing, -B split vs -S drop), add headers/auth/subprotocols (dodging the --basic-auth double-encoding trap), serve fan-out with broadcast:, and triage its all-errors-exit-1 taxonomy. Use when a ws:// endpoint needs a curl-like probe or a socket bridge."
 ---
 
 # websocat (1.14.2)
