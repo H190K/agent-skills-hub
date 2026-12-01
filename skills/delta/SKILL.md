@@ -1,35 +1,39 @@
 ---
 name: delta
-version: 1.0.0
+version: 1.0.1
 description: "Use when rendering a git diff, patch or two-file diff for a human: install delta (release binary byte-identical to the official .deb), the stdin-only input model with silent positional two-file mode, why color persists in pipes while the auto pager withholds TTY output past one screen, light/dark and TERM-driven color depth, side-by-side and navigate layouts, the gitconfig feature system, config resolution traps, and exit codes. Use when a diff renders monochrome or a pager stalls a script."
 ---
 
-# delta (0.20.1)
+# delta (0.23.0)
 
 A pager for diffs: feed it diff text on stdin and it renders the changes with
 syntax highlighting, line pairing, box-drawn headers and optional side-by-side
 columns. The binary does not run `git` for you until you use two-file mode;
-everything else arrives on stdin. Everything below was measured live on the
-official **0.20.1** release binary (x86_64-unknown-linux-gnu tarball, whose
-`.deb`-shipped binary is byte-identical, sha256 `1324960d…`), with the v0.20.1
-source tree pinned alongside, and cross-checked on the Ubuntu noble
+everything else arrives on stdin. The skill was first measured on **0.20.1**
+and re-measured onto the **0.23.0** release binary (x86_64-unknown-linux-gnu
+tarball, whose `.deb`-shipped binary is byte-identical — re-verified on
+0.23.0, sha256 `eca9c305f016…`); the unchanged behaviors below were probed on
+both pins, and cross-checked on the Ubuntu noble
 **git-delta 0.16.5-5** build (see the divergence entry). Upstream is MIT,
 holder `Copyright 2020 Dan Davison` per the source-tarball LICENSE.
 
 ## Install
 
 1. Get the binary: the official release tarball / `.deb` (their extracted
-   binaries are byte-identical, sha256 `1324960d…`), or
+   binaries are byte-identical, sha256 `eca9c305f016…`; the official tarballs
+   ship no checksums file — verify against the GitHub per-asset `digest`
+   field), the PyPI channel `pip install git_delta` (platform wheels added at
+   0.23.0; installs a working `delta` command, measured in a fresh venv), or
    `conda install -c conda-forge git-delta`. Distro builds lag heavily
    (noble ships 0.16.5).
-2. Verify: `delta --version` → `delta 0.20.1`.
+2. Verify: `delta --version` → `delta 0.23.0`.
 3. Distro builds need shared libs at runtime; if you see
    `error while loading shared libraries: libgit2.so.1.7`, the noble build
    wants `libgit2.so.1.7`, `libhttp_parser.so.2.9` and `libssh2.so.1` —
    install the packages or point `LD_LIBRARY_PATH` at extracted copies
    (resolve the symlink: copying the `libgit2.so.1.7.2` file under its
    `.so.1.7` name is what works).
-4. `delta --help` is 114 options long and every flag has a config-side twin
+4. `delta --help` is 115 options long and every flag has a config-side twin
    (`--tabs` ↔ `tabs = N` under `[delta]`). Treat the help as the contract.
 
 ## Input model: stdin only
@@ -114,7 +118,8 @@ holder `Copyright 2020 Dan Davison` per the source-tarball LICENSE.
   **line numbers by default**; inline shows none unless you pass
   `--line-numbers` (whose left/right label templates are
   `--line-numbers-left-format` / `--line-numbers-right-format`, default
-  shapes like `{nm:^4}⋮`).
+  shapes like `{nm:^4}⋮`). The pinned build also takes an optional
+  `[=<WHEN>]` width threshold — see the "New since 0.20.1" section below.
 - `--navigate` labels files with a `Δ` prefix and numbers hunks so the
   pager's `n`/`N` keys jump between them; set it in config, not per run.
   (Its help notes a tmux caveat about mouse-key interpretation.)
@@ -221,8 +226,50 @@ so `git add -p`'s internal diff keeps its own layout. Prefer config keys
   cases above (unknown feature, missing `--config` file).
 - **1** — two-file mode found differences (git diff semantics); missing
   positional file (git's own message on stderr).
-- **2** — usage errors: unknown flag, invalid enum value, and the
-  `--show-themes`-with-no-themes case.
+- **2** — usage errors: unknown flag, invalid enum value, the
+  `--show-themes`-with-no-themes case, and `--tui` invoked without a
+  terminal (its fail-closed message, see below). A bad value for
+  `--side-by-side[=<WHEN>]` is rc 2 here and lists the accepted forms.
+
+## New since 0.20.1 (0.21.1 → 0.23.0, measured on 0.23.0)
+
+Upstream shipped four releases in eight weeks (0.21.1, 0.21.2, 0.22.0,
+0.23.0 — a live cadence; re-probe anything you rely on).
+
+- **Negatable toggles**: boolean flags now accept a `=false` form —
+  `--navigate=false`, `--keep-plus-minus-markers=false`,
+  `--side-by-side=false` all rc 0 (0.20.1 rejected the `=false` shape with
+  a usage error). Scripts that pass negated toggles no longer die.
+- **`--side-by-side[=<WHEN>]`**: new with that span, the flag accepts a
+  width threshold. `--side-by-side=80` renders columns only when the
+  terminal is at least 80 columns wide; `--side-by-side=hunk,140` is
+  accepted as a per-hunk-threshold form. In a pipe, `--width=N` is the
+  width that gets sampled (measured: `=80 --width=40` renders inline,
+  `--width=200` renders columns). A bad value is rc 2 and the error
+  enumerates the accepted forms: `true`, `false`, `hunk`, a minimum
+  terminal width, or a `hunk` + width pair.
+- **The TUI (0.21.1)**: delta grew a full-screen TUI rebuilt from the gitu
+  client — invoke it as `--tui` or the `tui` subcommand (`delta tui
+  --help`: *An interactive git client and pager, with delta as its
+  renderer*; 0.23.0 extends it to merge-conflict views). Piped or
+  redirected output fails closed: **rc 2** with `delta tui needs a
+  terminal to draw in. To write a diff to a file or a pipe, use delta, not
+  delta tui`. Its config lives in `[delta-tui]` gitconfig sections, not
+  `--show-config` keys, and `--migrate-old-config` is accepted **only
+  together with `--tui`** — plain `--migrate-old-config` is rc 2
+  "unexpected argument", while `--tui --migrate-old-config` on a fresh
+  install reports `There are no [delta-tui] sections in git config.` and
+  rc 0 (that pairing is the release notes' own command after a breaking
+  TUI-config change in 0.22.0).
+- **Config surface 39 → 98 keys**: `--show-config` went from 39 keys on
+  0.20.1 to 98 on 0.23.0 (measured both pins). The additions are whole
+  style families — `grep-*` (its own highlight classes), `blame-*` (git
+  blame rendering), `merge-conflict-*`, `line-numbers-*-style`, and
+  `map-styles` — 30 keys across those families; none is named `tui`.
+- **PyPI channel (0.23.0)**: official platform wheels now publish as
+  `git_delta` on PyPI; `pip install git_delta` installs 0.23.0 and a
+  working `delta` command (measured in a fresh venv). The much older
+  0.0.1 files on that PyPI name predate the official channel.
 
 ## Divergence — Ubuntu noble ships git-delta 0.16.5
 
