@@ -58,8 +58,8 @@ Some skills originate from other authors. Their original attribution is preserve
 | `project-planning-documentation` | 1.2.0 | Hasan Albehadili (h190k) | MIT |
 | `prompt-engineering` | 1.0.0 | Hasan Albehadili (h190k) | MIT |
 | `python-debugging` | 1.1.0 | Hasan Albehadili (h190k) | MIT |
-| `requesting-code-review` | 1.1.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `rclone` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against rclone v1.76.0 (official .deb release, sha256-verified against upstream SHA256SUMS and the per-asset API digest, cross-checked current on conda-forge rclone 1.76.0); skill text is original) | MIT |
+| `requesting-code-review` | 1.1.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `research` | 1.5.0 | Hasan Albehadili (h190k) | MIT |
 | `ripgrep` | 1.0.1 | Hasan Albehadili (h190k; original — behavior verified live against ripgrep 16.0.0 (official musl release + official .deb, cross-checked identical on conda-forge 16.0.0) and on the Ubuntu 24.04 noble 14.1.0-1 build for the measured divergence row; upstream dual Unlicense OR MIT per the source tarball COPYING, LICENSE-MIT holder "Copyright (c) 2015 Andrew Gallant"; skill text is original) | MIT |
 | `sd` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against sd v1.1.0, cross-checked on the v1.0.0 release and the Ubuntu 24.04 distro sd 1.0.0-2 build; upstream MIT, holder "Gregory" from the source-tarball LICENSE) | MIT |
@@ -80,6 +80,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `verification-before-completion` | 1.1.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `watchexec` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the official watchexec 2.8.0 release binary, sha256-verified against the release SHA256SUMS, same-version conda-forge 2.8.0 build with md5-identical --help and completions, cross-checked on conda-forge 2.1.1/2.2.0 for the divergence row; upstream Apache-2.0, holder "Félix Saparelli, Matt Green" per crates/cli/Cargo.toml, skill text is original) | MIT |
 | `weather` | 1.0.0 | openclaw/openclaw (OpenClaw Foundation; adapted from its weather skill) | MIT |
+| `websocat` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live on the official v1.14.2 release binaries (musl x86_64, sha256 verified against the GitHub per-asset digest; upstream ships no checksums file), local ws servers driven via the official binary; upstream MIT, holder "Copyright (c) 2016 Vitaly Shukela" from the repo LICENSE, skill text is original) | MIT |
 | `xh` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against xh 0.26.3, cross-checked on the conda-forge xh 0.26.3 build and release binaries back to 0.17.0; upstream MIT, holder "Mohamed Daahir" from the source-tarball LICENSE, skill text is original) | MIT |
 | `xurl` | 1.0.0 | xdevplatform/xurl (Santiago Medina Rolong; adapted from the repo's own agent skill) | MIT |
 | `yq` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the official yq v4.54.3 release binary (linux_amd64, sha256 verified against the GitHub per-asset digest and the release `checksums` sidecar), conda-forge go-yq 4.54.3 cross-checked with md5-identical --version/--help output, and the Ubuntu noble apt 3.1.0-3 python-yq name-collision row measured from the .deb itself; upstream MIT, holder "Mike Farah" from the repo LICENSE, skill text is original) | MIT |
