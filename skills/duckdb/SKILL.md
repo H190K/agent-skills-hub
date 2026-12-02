@@ -1,6 +1,6 @@
 ---
 name: duckdb
-description: "Use when a task needs SQL over CSV, Parquet, or JSON files — query, join, convert, profile, or persist into one small database file — with duckdb, a single embedded binary and no server. Covers the CLI's own agent mode (typed markdown tables, output caps, JSON errors, stable exit codes), sniff-based file reads where malformed rows vanish silently, COPY round-trips, and the storage-version wall to older duckdb releases."
+description: "Use when a task needs SQL over CSV, Parquet, or JSON files — query, join, convert, profile, or persist into one small database file — with duckdb, a single embedded binary and no server. Covers the CLI's own agent mode (typed markdown tables, output caps, JSON errors, stable exit codes), file reads where one non-conforming row silently flips the whole parse to single-column whole-line output (null_padding keeps the row, ignore_errors drops it), COPY round-trips, and the storage-version wall to older duckdb releases."
 version: 1.0.0
 author: original
 license: MIT
@@ -91,10 +91,23 @@ Any CSV/Parquet/JSON/JSONL path works as a table: `FROM 'file.csv'`,
 - **Types are inferred**: integers → `BIGINT`, decimals → `DOUBLE`, everything else
   `VARCHAR`. Run `DESCRIBE SELECT * FROM 'f.csv';` to see the inferred schema without
   executing the read.
-- **A malformed row vanishes silently**: a 2-column line inside a 3-column CSV is
-  dropped with **no error, no stderr warning, and exit code 0**. When every row matters,
-  cross-check `SELECT count(*) FROM 'f.csv'` against the source count before drawing
-  conclusions — the count does surface the missing row.
+- **One non-conforming data row flips the whole parse, silently**: with any lone-field
+  line (`4` with no comma) or short row (`9,10` inside a 3-column file, at any position),
+  the plain-path read `SELECT * FROM 'f.csv'` returns **one VARCHAR column named after
+  the literal first line** (`| a,b,c:VARCHAR |`) whose values are whole lines — **exit
+  code 0, no error, no warning**, and nothing is dropped: a row count still matches the
+  source line count, so a naive count cross-check looks healthy. Blank lines do not
+  trigger this (they are ignored). The tripwire is `DESCRIBE SELECT * FROM 'f.csv';` —
+  if the schema collapses to that single VARCHAR column whose name is the header text,
+  the sniffer refused the file.
+- **Recovering a messy file needs an explicit reader mode**, and the modes differ in row
+  semantics (both measured): `read_csv('f.csv', delim=',', null_padding=true)` parses
+  real columns and **keeps** the non-conforming row padded with NULLs (lone `4` becomes
+  `4, NULL, NULL`); `read_csv('f.csv', delim=',', ignore_errors=true)` parses the columns
+  and **drops** the bad rows (3 data rows → 2). `delim=','` alone or plus
+  `strict_mode=false` fails with rc 1 — `It was not possible to automatically detect the
+  CSV parsing dialect` plus a `Possible fixes` list — so the working pair is delim with
+  one of null_padding/ignore_errors.
 - A large read announces itself before results flow: expect the estimate line from the
   previous section on stderr.
 
@@ -174,19 +187,22 @@ The first line prints the typed markdown table; the second exits 1 with the JSON
 object on stderr; the third falls back to the box table (banner differs); the fourth
 prints `n` and `42` in CSV regardless of the surrounding agent environment.
 
-### Recipe: sniff a CSV and catch the silent row drop
+### Recipe: the silent whole-line fallback and both explicit fixes
 
 ```bash
 cd "$(mktemp -d)"
 DDB=$(command -v duckdb || echo /tmp/duckdb-verify/bin/duckdb)
 printf 'a,b,c\n1,2,3\n4\n5,6,7\n' > t.csv
 "$DDB" -c "SELECT * FROM 't.csv'" 2>/dev/null
-"$DDB" -c "SELECT count(*) FROM 't.csv'" 2>/dev/null
+"$DDB" -c "SELECT * FROM read_csv('t.csv', delim=',', null_padding=true)" 2>/dev/null
+"$DDB" -c "SELECT count(*) AS kept_rows FROM read_csv('t.csv', delim=',', ignore_errors=true)" 2>/dev/null
 ```
 
-Row `4` has too few columns and is dropped with rc 0 and no warning; the count makes it
-visible (2 instead of 3). Always recount against the source when a missing row changes
-an answer.
+The first query prints one `| a,b,c:VARCHAR |` column of whole lines at rc 0 — the
+sniffer refused the file and nothing warned. The second parses real columns and keeps
+`4` padded as `4, NULL, NULL`; the third parses real columns and drops the bad row, so
+`kept_rows` is 2. Pick null_padding when the row itself matters, ignore_errors when only
+the conforming rows do.
 
 ### Recipe: file round-trips plus a backward-compatible database
 
