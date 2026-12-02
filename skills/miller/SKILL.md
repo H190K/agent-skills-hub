@@ -1,10 +1,10 @@
 ---
 name: miller
-version: 1.0.0
+version: 1.0.1
 author: H190K
 license: MIT
 platforms: [linux, macos, windows]
-description: "Use when converting, filtering, joining, or summarizing column-shaped data - CSV, TSV, JSON, JSONL, DKVP, NIDX, XTAB - from a terminal: miller (mlr) is a typed streaming record processor whose RFC4180 quoting survives commas inside fields, where awk and cut do not, and whose CSV endpoints make it friendlier than jq for tabular output. Covers type-inference edges, the inverted join -f flag, schema fail-closed, and in-place edits. Measured on the v6.22.0 release, cross-checked on 6.11.0."
+description: "Use when converting, filtering, joining, or summarizing column-shaped data - CSV, TSV, JSON, JSONL, DKVP, NIDX, XTAB - from a terminal: miller (mlr) is a typed streaming record processor whose RFC4180 quoting survives commas inside fields, where awk and cut do not, and whose CSV endpoints make it friendlier than jq for tabular output. Covers type-inference edges, the inverted join -f flag, schema fail-closed, in-place edits. Measured on the v6.23.1 release, cross-checked on 6.22.0 and 6.11.0."
 ---
 
 # miller — typed record processing for CSV, TSV, JSON, and friends
@@ -17,8 +17,11 @@ columns, and its CSV reader implements RFC4180 quoting: fields with embedded
 commas, quotes, and spaces survive every conversion. Everything below was
 measured live on the **v6.22.0 release binary** (2026-09-25) and cross-checked
 on the Ubuntu 24.04 distro build `miller 6.11.0` — behavior was identical on
-both except error-message punctuation. Upstream is BSD-2-Clause (John Kerl);
-the skill text here is original.
+both except error-message punctuation; **re-measured differentially on the
+v6.23.1 release binary (2026-12-02)**: every claim below reproduced on 6.23.1
+except the items noted in place (the TSV BOM fix now ships, the flag list grew
+to 715, and the mixed-comparison wording below was corrected in both versions).
+Upstream is BSD-2-Clause (John Kerl); the skill text here is original.
 
 ## The record-stream model — read this first
 
@@ -31,20 +34,21 @@ the skill text here is original.
   format flags like `--icsv --ojson`.
 - `mlr --help` itself barely helps (it is ~13 lines of pointers). The real
   surfaces: `mlr help topics`, `mlr -l` (74 verbs, one per line),
-  `mlr -g` (713 lines of flags), `mlr help verb <name>`,
+  `mlr -g` (715 lines of flags), `mlr help verb <name>`,
   `mlr help type-arithmetic-info`, and `mlr help find <word>` when you can not
   remember a name.
 
 ## Install
 
 - GitHub releases ship per-platform tarballs, for example
-  `miller-6.22.0-linux-amd64.tar.gz`, which unpack to `bin/mlr` (a stripped,
-  statically linked Go binary) plus `LICENSE.txt` and `README.md`. Put `mlr`
-  on PATH.
+  `miller-6.23.1-linux-amd64.tar.gz`, which unpacks to a
+  `miller-6.23.1-linux-amd64/` folder holding `mlr` at its top (a stripped,
+  statically linked Go binary) plus `LICENSE.txt` and `README.md` — there is
+  no `bin/` layer. Put `mlr` on PATH.
 - Ubuntu: `sudo apt-get install miller` — the 24.04 package measured here is
   `miller 6.11.0` (dynamically linked). Feature surface of 6.11 matched 6.22
   on everything measured for this skill; error texts differ slightly.
-- Verify with `mlr --version` (prints e.g. `mlr 6.22.0`).
+- Verify with `mlr --version` (prints e.g. `mlr 6.23.1`).
 
 ## Formats — always name both ends
 
@@ -128,11 +132,13 @@ Type rules that bite (all measured):
   string acts as an additive identity: `(empty) + 1` is `1`).
 - Concatenation is `.` (dot), not `+`.
 
-The mixed-type comparison trap: filter `$a > 1` over a column holding
-`1, 001, x, 7` outputs the **string** rows and the 7 — Miller's total order
-places all strings after all numbers, so any string compares greater than any
-number. Gate it: `is_numeric($a) && $a > 1` keeps only the genuinely numeric
-row (both halves measured on one fixture).
+The mixed-type comparison trap (re-measured on 6.22.0 and 6.23.1 with the
+identical fixture): a `$a > 1` filter over a column holding `1, 001, x, 7`
+keeps `x` and `7` only — non-numeric strings still order after all numbers
+(any string compares greater than any number), **but numeric-looking strings
+auto-convert inside comparisons**, so `001` compares as 1 (false, dropped),
+`0.5` is dropped, and `"2"` is kept. Gate with
+`is_numeric($a) && $a > 1` when a numeric column may carry string values.
 
 ## Sorting and aggregation
 
@@ -171,9 +177,9 @@ This is the trap that ends SQL-muscle-memory invocations:
 ## Ragged rows and schema changes: fail-closed, but late
 
 - Default reading is strict: a row with a different field count aborts with
-  `CSV header/data length mismatch 3 != 2 <file> row 3` at rc 1 — **after the
-  good rows have already streamed to stdout**. Scripts must gate on the exit
-  code, never on "some rows appeared".
+  `CSV header/data length mismatch 2 != 3 at filename data.csv row 3` at
+  rc 1 (6.23.1 wording) — **after the good rows have already streamed to
+  stdout**. Scripts must gate on the exit code, never on "some rows appeared".
 - `--allow-ragged-csv-input` (alias `--ragged`) makes short rows produce
   records with the missing fields simply *absent* (`{"a":4,"b":5}`), while an
   overlong row keeps its extra values **named by position**: the fourth value
@@ -196,13 +202,12 @@ with the new column, same as streaming but destructive. Measured edges:
 - No backup copy is made. When the transformation is unproven, write to a
   different file first and compare.
 
-## BOM handling (v6.22.0)
+## BOM handling
 
-The CSV reader strips a leading UTF-8 BOM. The TSV reader does **not**: the BOM
-stays glued to the first field name (a record keys as `"\ufeffid": 1`), so a
-spreadsheet-exported TSV gets a poisoned first column. Upstream has a master
-fix for this; the released v6.22.0 still ships the behavior (measured on both
-versions here).
+Both the CSV and the TSV reader strip a leading UTF-8 BOM as of v6.23.1
+(measured on both). Through v6.22.0 the TSV reader did **not** strip it and
+the first field keyed as `"\ufeffid"` — a spreadsheet-exported TSV got a
+poisoned first column on those releases; the upstream fix shipped in 6.23.
 
 ## Exit codes, help surfaces, and error style
 
