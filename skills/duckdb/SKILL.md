@@ -1,6 +1,6 @@
 ---
 name: duckdb
-description: "Use when a task needs SQL over CSV, Parquet, or JSON files — query, join, convert, profile, or persist into one small database file — with duckdb, a single embedded binary and no server. Covers the CLI's own agent mode (typed markdown tables, output caps, JSON errors, stable exit codes), file reads where one non-conforming row silently flips the whole parse to single-column whole-line output (null_padding keeps the row, ignore_errors drops it), COPY round-trips, and the storage-version wall to older duckdb releases."
+description: "Use when a task needs SQL over CSV, Parquet, or JSON files — query, join, convert, or profile — with duckdb: a single embedded binary and no server. Covers the CLI's own agent mode (typed markdown tables, output caps, JSON errors), file reads where one non-conforming row silently flips the parse to single-column whole-line output (null_padding keeps it, ignore_errors drops it), COPY round-trips, and the storage-version wall to older duckdb releases."
 version: 1.0.0
 author: original
 license: MIT
