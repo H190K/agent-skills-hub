@@ -4,7 +4,7 @@ Drop-in **agent skills** for Claude Code, OpenAI Codex, and OpenCode. One source
 folder per skill, in the `SKILL.md` format all three agents already read.
 
 - **Pure markdown.** No scripts, no build step, no dependencies. Clone it and read it.
-- **78 skills**, each self-contained and framework-neutral
+- **79 skills**, each self-contained and framework-neutral
 - **MIT licensed**, upstream authors credited per skill
 - **Kept current** — reviewed and revised regularly; see [How this stays current](#how-this-stays-current)
 
@@ -62,6 +62,7 @@ folder per skill, in the `SKILL.md` format all three agents already read.
 | [`procs`](skills/procs/SKILL.md) | Filter, sort and monitor processes with `ps`-like output from one static binary — default search hits Pid (exact) plus User and Command only, AND/OR/NAND/NOR logic, regex modes with never-matching anchors, tree/thread views, JSON that goes invalid under `--only`, TOML configs reshaping columns and search domain, less pager ignoring `$PAGER`, watch that clear-screens into pipes. Measured live on procs 0.14.12. | `1.0.0` |
 | [`project-planning-documentation`](skills/project-planning-documentation/SKILL.md) | Plan and document software projects — proposals, README, architecture, API docs. | `1.2.0` |
 | [`prompt-engineering`](skills/prompt-engineering/SKILL.md) | Write prompts other agents can execute without questions — structure, acceptance tests, safety rules. | `1.0.0` |
+| [`psql`](skills/psql/SKILL.md) | Script psql safely — the 0/1/2/3 exit taxonomy with `ON_ERROR_STOP`, `-c` one-request transaction semantics vs `-f` continue-on-error, the `\copy` vs server `COPY` permission and path split, variable interpolation with `\gset`/`\gexec`/`\gdesc`, CSV and stdin `COPY` round-trips, output control (`\o` truncate, `--csv`, `-At`), `.psqlrc`/`-X` behavior, and `.pgpass`/service-file/URL connections. Measured live on psql 16.15. | `1.0.0` |
 | [`python-debugging`](skills/python-debugging/SKILL.md) | Debug Python with pdb and debugpy — breakpoints, post-mortem, attaching to a live process. | `1.1.0` |
 | [`rclone`](skills/rclone/SKILL.md) | Copy, sync, mirror and verify files with one static binary — zero-config local paths, sync's delete doctrine with `--backup-dir` safety, the fixed include-before-exclude filter order (`--filter` files keep file order), the three symlink behaviors, exit codes 0–11, `hashsum --checkfile` release verification, bisync's cold-start refusal. Measured live on the v1.76.0 release binary. | `1.0.0` |
 | [`requesting-code-review`](skills/requesting-code-review/SKILL.md) | Get a fresh-context review of completed work via a subagent — review package, reviewer template, severity re-grading. | `1.1.0` |

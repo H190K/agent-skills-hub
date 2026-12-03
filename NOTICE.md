@@ -58,6 +58,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `procs` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against procs 0.14.12, cross-checked on the conda-forge procs 0.14.12 build; upstream MIT, holder "dalance" per the Cargo.toml authors field as the LICENSE header carries only "Copyright (c) 2019"; skill text is original) | MIT |
 | `project-planning-documentation` | 1.2.0 | Hasan Albehadili (h190k) | MIT |
 | `prompt-engineering` | 1.0.0 | Hasan Albehadili (h190k) | MIT |
+| `psql` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against psql (PostgreSQL) 16.15 on Ubuntu noble, scratch server from the distro postgresql-16 16.15-0ubuntu0.24.04.1 package; upstream PostgreSQL License, holder "Portions Copyright (c) 1996-2023, PostgreSQL Global Development Group" per the psql \copyright banner; skill text is original) | MIT |
 | `python-debugging` | 1.1.0 | Hasan Albehadili (h190k) | MIT |
 | `rclone` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against rclone v1.76.0 (official .deb release, sha256-verified against upstream SHA256SUMS and the per-asset API digest, cross-checked current on conda-forge rclone 1.76.0); skill text is original) | MIT |
 | `requesting-code-review` | 1.1.0 | obra/superpowers (Jesse Vincent) | MIT |
