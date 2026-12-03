@@ -72,6 +72,11 @@ A single `-c` string is one request from the client to the server:
   applied only `X`; `\pset null X\nselect 42` printed the `\pset` banner and swallowed the
   `select` as ignored arguments; `select 1 \g` is a server syntax error. One SQL request or one
   metacommand per `-c` — anything richer belongs in a `-f` script.
+- Variable substitution is **skipped** for `-c` SQL: `psql -v v=42 -c 'select :v + 1'` sends the
+  literal `:v` and fails at the server with `ERROR: syntax error at or near ":"` (exit 1), for
+  every interpolation form (measured for `:v`, `:'name'`, `:"tbl"`, via `-v` and via a prior
+  `-c '\set'`). Interpolation happens only in `-f`/stdin/interactive scripts; metacommand
+  arguments within `-c` (`\echo [<:v>]`) do interpolate.
 
 Mixing `-c` and `-f` is allowed; they are processed in command-line order.
 
@@ -168,6 +173,8 @@ Other measured `\copy` facts:
 
 ## Variables and the `:` interpolator
 
+- Substitution applies in `-f` scripts, stdin scripts and interactive sessions — **never** in
+  `-c` strings (see the `-c` rules above).
 - `:var` substitutes psql variables into SQL — except inside single quotes, where `':var'` stays
   literal.
 - `:'var'` renders an SQL **literal** (embedded quotes doubled); `:"var"` renders an
@@ -332,15 +339,19 @@ shape is confirmed.
 
 ```bash
 NAME="it's"
-TBL="pg_class"
-psql -X -At -v name="$NAME" -c "select :'name' as name_val, 1 as one"
-psql -X -At -v tbl="$TBL" -c 'select count(*) as n from :"tbl"'
+psql -X -At -v name="$NAME" -f - <<'SQL'
+select :'name' as name_val, 1 as one;
+SQL
+psql -X -At -v tbl="pg_class" -f - <<'SQL'
+select count(*) as n from :"tbl";
+SQL
 ```
 
 Expected: the first prints `it's` — `:'name'` renders the SQL **literal** (the embedded quote is
-doubled), so shell values never break the statement; a raw `':'` inside single quotes would have
-stayed literal. The second prints the row count of `pg_class` — `:"tbl"` renders an
-**identifier**.
+doubled), so shell values never break the statement. The second prints the row count of
+`pg_class` — `:"tbl"` renders an **identifier**. Both go through `-f -` because `-c` strings are
+not variable-substituted: `psql -v v=42 -c 'select :v+1'` fails with
+`ERROR: syntax error at or near ":"`.
 
 ### Recipe R6 — feed a load through `COPY FROM STDIN`
 
