@@ -309,7 +309,7 @@ echo '99999; 0 0 TABLE DATA public bogus probe' >> "$LIST"
 psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgd_demo_dst'
 psql -X -d postgres -c 'CREATE DATABASE pgd_demo_dst'
 pg_restore -L "$LIST" -d pgd_demo_dst /tmp/pgd_demo.dump
-psql -X -At -d pgd_demo_dst -c 'SELECT (SELECT count(*) FROM keep) || ''/'' || (SELECT count(*) FROM drop_me)'
+psql -X -At -d pgd_demo_dst -c 'SELECT (SELECT count(*) FROM keep) || $$/$$ || (SELECT count(*) FROM drop_me)'
 psql -X -d postgres -c 'DROP DATABASE pgd_demo_src' -c 'DROP DATABASE pgd_demo_dst'
 rm /tmp/pgd_demo.dump "$LIST"
 ```
@@ -334,7 +334,7 @@ psql -X -d pgd_demo_r -c 'CREATE TABLE t1(i int PRIMARY KEY); INSERT INTO t1 SEL
 pg_restore -1 -d pgd_demo_r /tmp/pgd_demo.dump; echo "single-tx rc=$?"
 psql -X -At -d pgd_demo_r -c 'SELECT to_regclass($$public.t2$$) IS NULL'
 pg_restore -d pgd_demo_r /tmp/pgd_demo.dump >/dev/null 2>&1; echo "partial rc=$?"
-psql -X -At -d pgd_demo_r -c 'SELECT (SELECT count(*) FROM t1) || ''/'' || (SELECT count(*) FROM t2)'
+psql -X -At -d pgd_demo_r -c 'SELECT (SELECT count(*) FROM t1) || $$/$$ || (SELECT count(*) FROM t2)'
 psql -X -d postgres -c 'DROP DATABASE pgd_demo_src' -c 'DROP DATABASE pgd_demo_r'
 rm /tmp/pgd_demo.dump
 ```
