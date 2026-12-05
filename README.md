@@ -4,7 +4,7 @@ Drop-in **agent skills** for Claude Code, OpenAI Codex, and OpenCode. One source
 folder per skill, in the `SKILL.md` format all three agents already read.
 
 - **Pure markdown.** No scripts, no build step, no dependencies. Clone it and read it.
-- **80 skills**, each self-contained and framework-neutral
+- **81 skills**, each self-contained and framework-neutral
 - **MIT licensed**, upstream authors credited per skill
 - **Kept current** — reviewed and revised regularly; see [How this stays current](#how-this-stays-current)
 
@@ -59,6 +59,7 @@ folder per skill, in the `SKILL.md` format all three agents already read.
 | [`node-debugging`](skills/node-debugging/SKILL.md) | Debug Node.js in one-shot probe mode or the interactive REPL — including attaching to an already-running process. | `1.0.0` |
 | [`oracle`](skills/oracle/SKILL.md) | Second-model review, debugging and design checks via the Oracle CLI — prompt + selected files sent to GPT/Gemini/Claude in one shot. | `1.3.1` |
 | [`pastel`](skills/pastel/SKILL.md) | Command-line color conversion, mixing and palette generation — the piped `hsl()` text trap (`format hex` re-parses a rounded hue and shifts RGB), global `-m`/`-f` before the subcommand, `set lightness` in CIELCh 0-100 vs `hsl-lightness` 0-1, `--` for negatives, TTY color-mode precedence with the stderr warning, `paint`'s single-SGR composition, and the pip/conda name collision. Measured live on pastel 0.12.0. | `1.0.0` |
+| [`pg-dump`](skills/pg-dump/SKILL.md) | Dump, restore and run PostgreSQL from the shell with pg_dump/pg_restore/pg_ctl — custom/directory/tar formats with `-Z` and gzip/lz4-compressed plain, fail-closed dump filters (schema-dot `-t` patterns, quoted-case segments), restore contracts (`-d` or `-f` mandatory, `-n`/`-t` filters exclude the SCHEMA entry, `-t` a case-sensitive literal, `-L` surgery fail-open, `-C` continuing into an existing db and doubling unconstrained tables), `-1` rollback vs partial restores, parallel jobs refused on tar, pg_ctl mode/exit taxonomy with stop-mode timing, and per-run `\restrict` tokens defeating byte-diffs. Measured live on the 16.15 distro toolchain. | `1.0.0` |
 | [`plan`](skills/plan/SKILL.md) | Write a markdown plan to `.plans/`; no execution. | `2.6.0` |
 | [`procs`](skills/procs/SKILL.md) | Filter, sort and monitor processes with `ps`-like output from one static binary — default search hits Pid (exact) plus User and Command only, AND/OR/NAND/NOR logic, regex modes with never-matching anchors, tree/thread views, JSON that goes invalid under `--only`, TOML configs reshaping columns and search domain, less pager ignoring `$PAGER`, watch that clear-screens into pipes. Measured live on procs 0.14.12. | `1.0.0` |
 | [`project-planning-documentation`](skills/project-planning-documentation/SKILL.md) | Plan and document software projects — proposals, README, architecture, API docs. | `1.2.0` |
