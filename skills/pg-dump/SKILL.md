@@ -2,7 +2,7 @@
 name: pg-dump
 version: 1.0.0
 author: Hasan Albehadili
-description: "Dump, restore and run PostgreSQL from the shell — the pg_dump/pg_restore/pg_ctl companions to psql: the format matrix (custom/directory/tar, -Z0-9, gzip and lz4-compressed plain), fail-closed dump filters with the schema-dot pattern rule, restore contracts (-d or -f mandatory, filters exclude the SCHEMA entry, -t is a case-sensitive literal name, list-file surgery, -1 rollback vs partial restores, the -C continue-into-existing trap that doubles unconstrained tables), pg_ctl mode and exit taxonomy with stop-mode timing, and per-run \restrict tokens that break byte-diffing plain dumps. Measured live on the 16.15 distro toolchain."
+description: "Dump, restore and run PostgreSQL from the shell with pg_dump/pg_restore/pg_ctl — custom/directory/tar formats, gzip/lz4-compressed plain, fail-closed -t filters, restore contracts (-d or -f mandatory, filters exclude the SCHEMA entry, -t case-sensitive literal, -L surgery fail-open, -C doubling unconstrained tables into an existing db, -1 rollback), pg_ctl mode/exit taxonomy and stop timing, and non-byte-stable plain dumps. Measured live on the 16.15 distro toolchain."
 ---
 
 # pg-dump — PostgreSQL dump, restore and cluster control, measured on 16.15
