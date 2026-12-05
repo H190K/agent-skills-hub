@@ -304,7 +304,7 @@ psql -X -d pgd_demo_src -c 'CREATE TABLE drop_me(i int); INSERT INTO drop_me VAL
 pg_dump -Fc -d pgd_demo_src -f /tmp/pgd_demo.dump
 LIST=/tmp/pgd_list.txt
 pg_restore -l /tmp/pgd_demo.dump > "$LIST"
-sed -E 's|^([0-9]+; [0-9]+ [0-9]+ TABLE DATA public drop_me )|;\1|' "$LIST"
+sed -Ei 's|^([0-9]+; [0-9]+ [0-9]+ TABLE DATA public drop_me )|;\1|' "$LIST"
 echo '99999; 0 0 TABLE DATA public bogus probe' >> "$LIST"
 psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgd_demo_dst'
 psql -X -d postgres -c 'CREATE DATABASE pgd_demo_dst'
