@@ -330,7 +330,7 @@ pg_dump -Fc -d pgd_demo_src -f /tmp/pgd_demo.dump
 
 psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgd_demo_r'
 psql -X -d postgres -c 'CREATE DATABASE pgd_demo_r'
-psql -X -d pgd_demo_r -c 'CREATE TABLE t1(i int PRIMARY KEY)'
+psql -X -d pgd_demo_r -c 'CREATE TABLE t1(i int PRIMARY KEY); INSERT INTO t1 SELECT g FROM generate_series(1,5) g'
 pg_restore -1 -d pgd_demo_r /tmp/pgd_demo.dump; echo "single-tx rc=$?"
 psql -X -At -d pgd_demo_r -c 'SELECT to_regclass($$public.t2$$) IS NULL'
 pg_restore -d pgd_demo_r /tmp/pgd_demo.dump >/dev/null 2>&1; echo "partial rc=$?"
@@ -339,11 +339,11 @@ psql -X -d postgres -c 'DROP DATABASE pgd_demo_src' -c 'DROP DATABASE pgd_demo_r
 rm /tmp/pgd_demo.dump
 ```
 
-Expected: the first restore exits 1 (its `CREATE TABLE t1` hits the pre-made table)
-and the rolled-back cluster answers `t` (t2 is NULL after restore) — one error
-poisons the whole `-1` restore. The non-`-1` rerun also exits 1 but leaves
-`0/5` — t1 keeps its original (pre-made, empty) 0 rows because its `COPY` failed
-wholesale on the duplicate key while t2 restored cleanly.
+Expected: the first restore exits 1 (its `CREATE TABLE t1` hits the pre-populated
+table) and the rolled-back cluster answers `t` (t2 is NULL after restore) — one
+error poisons the whole `-1` restore. The non-`-1` rerun also exits 1 but leaves
+`5/5` — t1's `COPY` failed wholesale on the duplicate key (its 5 pre-made rows
+untouched, zero corruption), t2 restored cleanly.
 
 ### Recipe R4 — offline conversion: archive to SQL with no server round-trip
 
