@@ -314,7 +314,7 @@ psql -X -d postgres -c 'DROP DATABASE pgd_demo_src' -c 'DROP DATABASE pgd_demo_d
 rm /tmp/pgd_demo.dump "$LIST"
 ```
 
-Expected: prints `keep → 1` and `drop_me → 0` as `1|0` — the commented data line was
+Expected: prints `keep → 1` and `drop_me → 0` as `1/0` — the commented data line was
 skipped while its table still got created — and the restore exits 0 despite the bogus
 `99999` list line, logging only `pg_restore: warning: line ignored: 99999`. Surgery
 omits data silently; verify list edits after every change.
