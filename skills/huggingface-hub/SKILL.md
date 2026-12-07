@@ -1,7 +1,7 @@
 ---
 name: huggingface-hub
 description: Use when a task needs the Hugging Face Hub from the shell — download or upload model/dataset/space artifacts with the `hf` CLI, read model and dataset metadata, list parquet URLs or SQL-query dataset files, manage the local HF cache and tokens, or create repos and pull requests. Covers the auth fail-closed matrix, cache layout, dry-run plans, and upload resume behavior.
-version: 1.0.0
+version: 1.1.0
 author: H190K
 license: MIT
 platforms: [linux, macos, windows]
@@ -13,21 +13,58 @@ platforms: [linux, macos, windows]
 manages Hub repositories, models, datasets, Spaces, and the local cache from a terminal. It
 replaces the retired `huggingface-cli`.
 
-Flags and behaviors below were verified against `huggingface_hub` **2.2.0** (2026-10-14).
-The Hub CLI moves fast — between major versions, re-check `hf <command> --help` before
+Flags and behaviors below were verified against `huggingface_hub` **2.2.0** (2026-10-14) and
+re-passed on **2.6.0** (2026-12-07) — the 2.6.0 pass is the differential section below; core
+mechanics (cache layout, piped JSON, anonymous downloads, token-gated mutations) measured
+unchanged. The Hub CLI moves fast — between versions, re-check `hf <command> --help` before
 trusting a flag.
 
 ## Install and check
 
 ```bash
 pip install -U huggingface_hub   # provides the `hf` entry point; no extras needed
-hf version                       # → version=2.2.0
+hf version                       # 2.6.0: a ✓-prefixed line "hf version" + "  version: 2.6.0"
 ```
 
 - Alternative install (isolated from system Python): `curl -LsSf https://hf.co/cli/install.sh | bash`.
 - Upgrade in place: `hf update`.
 - `hf datasets sql` additionally needs DuckDB: `pip install duckdb` (measured error: bare
   installs lack it).
+
+## The 2.6.0 differential (re-measured live, 2026-12-07)
+
+Measured against the 2.2.0-claims baseline: installed `huggingface_hub` 2.6.0 in an
+isolated venv and re-ran the core battery. Unchanged: the cache layout
+(`models--<org>--<repo>/snapshots/<sha>/<file>` with **symlinked** files into `blobs/`,
+`refs/main` alongside), piped output still defaults to machine-friendly (JSON) for reads
+(`hf models info` piped → a JSON object), anonymous downloads of public files still work,
+and mutations still require a token.
+
+Changed or new:
+
+- **`hf version` prints a different shape**: rc 0 with `✓ hf version` then an indented
+  `version: 2.6.0` on the next line (2.2.0 printed a compact `version=2.2.0`).
+- **`hf skills` is a new subfamily** (`add`, `list`, `update`; `hf skills add -g` for
+  global) — the CLI ships its own installable agent skills now. And every command appends
+  a hint line when the matching skill is absent (verbatim, rc 0 commands included):
+  ```text
+  Hint: The `hf-cli` skill is not installed. Run `hf skills add -g` to teach your AI agents how to use the `hf` CLI.
+  ```
+  Parse stderr with that hint in mind — it rides along rc 0 commands too.
+- **Missing-repo download errors are polished now**: rc 1 with
+  `Error: Model 'nonexistent-org/nonexistent-repo-zz' not found.` plus a private-repo
+  reminder, a `hf repos create ...` suggestion, and `Hint: set HF_DEBUG=1 as environment
+  variable for full traceback.`
+- **`hf upload` argument order is `REPO_ID` first** (`hf upload REPO_ID [LOCAL_PATH]
+  [PATH_IN_REPO]` — swap the order and the CLI resolves your repo id as a *local path*).
+  A nonexistent local path measures as a **raw `FileNotFoundError` traceback** with rc 1:
+  ```text
+  FileNotFoundError: No such file or directory: 'fake/demo-repo-x9'.
+  ```
+  No polished message — grep for the exception name.
+- The 2.2.0-era `Warning: You are sending unauthenticated requests to the HF Hub...`
+  line did **not** appear on a 2.6.0 anonymous download of one public file in this
+  battery — treat that warning as conditional, not guaranteed.
 
 ## Who can do what without a token
 
