@@ -295,6 +295,7 @@ rode in. Same story, rc 0 both, artifacts only after the real run.
 ```bash
 P1="${PGPORT:-5432}"; U="${PGUSER:-postgres}"; SOCK="/tmp/pgrew_sock3.$P1"; A=/tmp/pgrew_r3
 pg_basebackup -R -D "$A" >/dev/null 2>&1
+printf "\nwal_log_hints = on\n" >> "$A/postgresql.conf"
 mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+3)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 2
@@ -306,7 +307,10 @@ rm -rf "$A" "$A.log" "$SOCK"
 ```
 
 Expected: with the clone **running**, the dry-run refuses
-`target server must be shut down cleanly` (`-n` skips the auto-fix); `-R` on
+`target server must be shut down cleanly` (`-n` skips the auto-fix; the
+recipe arms `wal_log_hints` first — the eligibility check precedes the state
+check in pg_rewind's sanity pass, and on an un-armed chain the hints refusal
+masks this one, as measured); `-R` on
 the wrong source flag prints
 `no source server information (--source-server) specified for --write-recovery-conf`;
 the nonexistent `-D` prints
