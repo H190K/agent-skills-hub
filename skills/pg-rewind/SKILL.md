@@ -299,6 +299,7 @@ printf "\nwal_log_hints = on\n" >> "$A/postgresql.conf"
 mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+3)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 2
+pg_ctl -D "$A" promote -w >/dev/null
 pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -n 2>&1 | grep -m1 'shut down cleanly'
 pg_rewind --source-pgdata="/tmp" -D "$A" -R 2>&1 | grep -m1 'no source server information'
 pg_ctl -D "$A" stop -w >/dev/null
@@ -308,9 +309,11 @@ rm -rf "$A" "$A.log" "$SOCK"
 
 Expected: with the clone **running**, the dry-run refuses
 `target server must be shut down cleanly` (`-n` skips the auto-fix; the
-recipe arms `wal_log_hints` first — the eligibility check precedes the state
-check in pg_rewind's sanity pass, and on an un-armed chain the hints refusal
-masks this one, as measured); `-R` on
+recipe promotes the clone first — the conf edit arms nothing alone, a
+standby start+stop writes no checkpoint, and the promote's end-of-recovery
+checkpoint is the arm; eligibility precedes the state check in pg_rewind's
+sanity pass, so an un-armed chain answers the hints refusal instead, as
+measured); `-R` on
 the wrong source flag prints
 `no source server information (--source-server) specified for --write-recovery-conf`;
 the nonexistent `-D` prints
