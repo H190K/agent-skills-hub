@@ -1,29 +1,29 @@
 ---
 name: lefthook
-version: 1.0.0
+version: 1.1.0
 author: H190K
 license: MIT
-description: "Use when setting up or debugging git hooks with lefthook - install/uninstall/skip mechanics, file templates in run strings, piped vs parallel execution, stage_fixed, core.hooksPath conflicts, or migrating v1 configs whose json templates and dict-style skip conditions no longer behave; measured on the official 2.2.2 release binary."
+description: "Use when setting up or debugging git hooks with lefthook - install/uninstall/skip mechanics, the run-time hook auto-install (sync hooks) that LEFTHOOK_NO_AUTO_INSTALL=1 suppresses, the 2.3.1 template change ({staged_files} unbraced now, {all_files} = tracked files, {files} responds only to --all-files), validate, piped vs parallel execution, stage_fixed, core.hooksPath conflicts; measured on the official 2.2.2 and 2.3.1 release binaries."
 ---
 
-# lefthook — git hooks manager, measured on 2.2.2
+# lefthook — git hooks manager, measured on 2.2.2 with a 2.3.1 differential
 
-`lefthook` ([evilmartians/lefthook](https://github.com/evilmartians/lefthook), licence MIT — the LICENSE file says "Copyright (c) 2019 Arkweid") is a fast single-binary git hooks manager. Everything here is original text measured live on **v2.2.2** (the official `Linux_x86_64` `.gz` release asset, sha256-verified against the release's `lefthook_checksums.txt`) and cross-checked on the conda-forge 2.2.2 build — `--help` byte-identical (same md5). 2.2.2 was the newest release at the time of writing; no older line was measured, so treat exact strings as version-specific. The v2 line introduced a `jobs` config vocabulary; the legacy `commands` vocabulary still executes on 2.2.2 (measured).
+`lefthook` ([evilmartians/lefthook](https://github.com/evilmartians/lefthook), licence MIT — the LICENSE file says "Copyright (c) 2019 Arkweid") is a fast single-binary git hooks manager. Everything here is original text measured live on **v2.2.2** (the official `Linux_x86_64` `.gz` release asset, sha256-verified against the release's `lefthook_checksums.txt`) and cross-checked on the conda-forge 2.2.2 build — `--help` byte-identical (same md5); a second pass re-measured the changed areas on **v2.3.1** (2026-12-07, official `.gz`, sha256-verified) — see the differential section. The v2 line introduced a `jobs` config vocabulary; the legacy `commands` vocabulary still executes (measured).
 
 ## Install and verify
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -f -sL -O "https://github.com/evilmartians/lefthook/releases/download/v2.2.2/lefthook_2.2.2_Linux_x86_64.gz" &&
-curl -f -sL -o lefthook_checksums.txt "https://github.com/evilmartians/lefthook/releases/download/v2.2.2/lefthook_checksums.txt" &&
-grep -F "lefthook_2.2.2_Linux_x86_64.gz" lefthook_checksums.txt | sha256sum -c - &&
-gunzip -kf lefthook_2.2.2_Linux_x86_64.gz &&
+curl -f -sL -O "https://github.com/evilmartians/lefthook/releases/download/v2.3.1/lefthook_2.3.1_Linux_x86_64.gz" &&
+curl -f -sL -o lefthook_checksums.txt "https://github.com/evilmartians/lefthook/releases/download/v2.3.1/lefthook_checksums.txt" &&
+grep -F "lefthook_2.3.1_Linux_x86_64.gz" lefthook_checksums.txt | sha256sum -c - &&
+gunzip -kf lefthook_2.3.1_Linux_x86_64.gz &&
 mkdir -p "$HOME/.local/bin" &&
-install -m 755 lefthook_2.2.2_Linux_x86_64 "$HOME/.local/bin/lefthook" &&
+install -m 755 lefthook_2.3.1_Linux_x86_64 "$HOME/.local/bin/lefthook" &&
 "$HOME/.local/bin/lefthook" version
 ```
 
-The release carries per-arch `.gz` payloads plus `.deb`/`.rpm`/`.apk` and a `lefthook_checksums.txt` sidecar; sha256 of the 2.2.2 x86_64 payload starts `2b8d7fd5`. Note the `-c -` verify names the upstream asset (`lefthook_2.2.2_Linux_x86_64.gz`) — download under its upstream name or the check reads nothing. Other measured/documented sources: `conda install -c conda-forge lefthook` (2.2.2 there too — cross-checked byte-identical `--help`), npm `@evilmartians/lefthook` (the hook wrapper probes several `node_modules` layouts itself), `go install`, brew. Invoke the binary by installed path in scripts; nothing here assumes PATH membership.
+The release carries per-arch `.gz` payloads plus `.deb`/`.rpm`/`.apk` and a `lefthook_checksums.txt` sidecar; sha256 of the 2.3.1 x86_64 payload starts `985c0bfe` (the 2.2.2 payload measured originally starts `2b8d7fd5`). Note the `-c -` verify names the upstream asset (`lefthook_2.3.1_Linux_x86_64.gz`) — download under its upstream name or the check reads nothing. Other measured/documented sources: `conda install -c conda-forge lefthook` (2.2.2 there too — cross-checked byte-identical `--help`), npm `@evilmartians/lefthook` (the hook wrapper probes several `node_modules` layouts itself), `go install`, brew. Invoke the binary by installed path in scripts; nothing here assumes PATH membership.
 
 ## How hooks resolve the binary — read before deleting it
 
@@ -57,7 +57,18 @@ Consequence measured live: a repo whose wrapper baked a 2.2.2 path still answere
 - empty stage with `--force` → commands run anyway (rc 0); `--all-files` replaces file templates with `{all_files}` regardless of staging.
 - `lefthook run --no-auto-install` disables the implicit hook sync.
 
-## File templates — the v2 trap section
+## The 2.3.1 differential — re-measured live (2026-12-07)
+
+Measured on the official 2.3.1 `Linux_x86_64` release binary (sha256 starting `985c0bfe`, verified against its `lefthook_checksums.txt` line); everything the 2.2.2 sections below claim stays 2.2.2-era truth unless amended here.
+
+- **Hooks auto-install at run time.** In a fresh repo with no hooks installed, `lefthook run pre-commit` wrote `.git/hooks/pre-commit` itself and printed `› sync hooks: pre-commit` (the line only appears when it actually (re)writes; a second run without changes prints no sync line). The wrapper content is what `install` writes. Boundary measured: a plain `git commit` does **not** trigger the sync — with hooks not installed the hook never runs and nothing is written; wire hooks with `lefthook install` or any `lefthook run` first.
+- **`LEFTHOOK_NO_AUTO_INSTALL=1` suppresses exactly the run-time sync** (measured: same run rc 0, commands executed, no hook written). It is an env knob read by the binary, not referenced in the wrapper; `install`-time behavior did not change with it.
+- **File templates changed shape.** In a two-file repo (`a.txt` staged, `b.txt` untracked): `{staged_files}` expanded **unbraced** — `T1=a.txt`, and `T1=a.txt b.txt` with two staged files; the doubled `{{staged_files}}` still prints braces — `T2={a.txt}` measured; `{staged_files_json}` and `{all_files_json}` still pass through literally; a bare `{files}` still skips the whole command, shown as `○ t4 · no matching files` on the result list, and responded **only** to `--all-files` (`T4=a.txt` with the flag, skip without). `{all_files}` measured = **all tracked files** (`committed.txt staged.txt` — committed + staged, untracked excluded), identical with and without `--all-files`; `{staged_files}` stayed the staged set. (`--all-files` on 2.2.2 replaced templates regardless of staging — re-check that claim on 2.3.1 if you rely on it.)
+- **New result format.** Runs end with `✓ 5 passed · 1 skipped · 9ms` plus per-command rows (`○ t4 · no matching files`, `✓ t1 · 1ms`).
+- **`validate` gained schema checking.** Good config → `All good` rc 0; a real YAML error (tab character) → rc 1 `Error: yaml: line 2: found character that cannot start any token` on stderr; a **schema violation** (unknown key `unknown_key_xyz` under a hook) → rc 1 with the violation on *stdout* (`unknown_key_xyz: No values are allowed because the schema is set to 'false'`) and `Error: validation failed for main config` on stderr — check both streams.
+- **Banner shape changed.** Piped output still colorizes (ESC sequences verified with the default `--colors auto`), but the banner is now `› lefthook  v2.3.1 · pre-commit` (hook name emphasized) instead of the 2.2.2 boxing (`│ 🥊 lefthook  v2.2.2 … │`).
+
+## File templates — the v2 trap section (measured on 2.2.2; shape changes on 2.3.1 above)
 
 In `run:` strings, measured on 2.2.2:
 
@@ -72,14 +83,14 @@ Example of the working pair (one base commit first — zero-commit repos fail so
 cd "$(mktemp -d)" && git init -q -b main . && git config user.email t@t && git config user.name T &&
 echo base > b.txt && git add b.txt && git commit -qm base &&
 printf 'pre-commit:\n  commands:\n    t1:\n      run: echo T1={staged_files}\n    t2:\n      run: echo T2={staged_files_json}\n' > lefthook.yml &&
-lefthook install && echo x > f.txt && git add f.txt &&
+"$HOME/.local/bin/lefthook" install && echo x > f.txt && git add f.txt &&
 out="$("$HOME/.local/bin/lefthook" run pre-commit --colors off)" &&
-printf '%s' "$out" | grep -q 'T1={f.txt}' &&
+printf '%s' "$out" | grep -q 'T1=f.txt' &&
 printf '%s' "$out" | grep -q 'T2={staged_files_json}' &&
 echo "ok template-matrix"
 ```
 
-(`t2` *runs* — literal passthrough is not an error — which is why the silent-skip `{files}` and the literal `_json` variants are easy to ship without noticing.)
+(`t1`'s expected line is the 2.3.1 shape — the expansion is unbraced; 2.2.2 printed the same command's output brace-wrapped, `T1={f.txt}`. `t2` *runs* on every line — literal passthrough is not an error — which is why the silent-skip `{files}` and the literal `_json` variants are easy to ship without noticing.)
 
 ## Skipping — documented forms that work, and one that doesn't
 
@@ -91,7 +102,7 @@ Measured at hook level and command level, against the current upstream `docs/con
 - Command-level `skip: [- run: 'test ${SKIP_ME} -eq 1']` works: the command runs while `test` fails and shows `(skip) by condition` when it succeeds (measured both ways).
 - The **v1-era dict form** `skip: {ref: main}` or `skip: {merge: true}` at hook level is **silently inert** on 2.2.2: the command runs, rc 0, no warning — measured through both a manual `lefthook run` and a real `git commit`. If old configs "stopped skipping", rewrite to the list/string forms above.
 
-The skip reasons echo distinct strings — `hook setting`, `by condition`, `no matching staged files` (templates/glob matched nothing), `broken pipe` (see below) — usable for asserting behavior in tests.
+The skip reasons echo distinct strings — `hook setting`, `by condition`, `no matching staged files` (2.2.2; spelled `no matching files` on 2.3.1; templates/glob matched nothing), `broken pipe` (see below) — usable for asserting behavior in tests.
 
 ## piped vs parallel
 
@@ -111,7 +122,7 @@ The skip reasons echo distinct strings — `hook setting`, `by condition`, `no m
 
 ## validate / dump / check-install / uninstall
 
-- `lefthook validate` → `All good` rc 0 on a parseable config; a real YAML error (`tab` char) → rc 1 `Error: yaml: ...`; **no config at all** → rc 1 with the search-name list `["lefthook" ".lefthook" ".config/lefthook"]` — that is the config-discovery truth, plus extensions.
+- `lefthook validate` → `All good` rc 0 on a parseable config; a real YAML error (`tab` char) → rc 1 `Error: yaml: ...`; **no config at all** → rc 1 with the search-name list `["lefthook" ".lefthook" ".config/lefthook"]` — that is the config-discovery truth, plus extensions. On 2.3.1, schema violations (unknown keys) are a third failing shape: rc 1, stdout carries the violation detail, stderr `Error: validation failed for main config` (see the differential).
 - `lefthook dump` prints the merged config; `--format yaml|json|toml` all measured, unknown format fails closed rc 1 naming the supported set.
 - `lefthook check-install` → rc 0 iff lefthook's own wrappers are installed; rc 1 when the hook name is taken by a foreign script or hooks were uninstalled.
 - `lefthook uninstall` → rc 0, deletes owned wrappers (foreign hooks untouched).
@@ -124,12 +135,12 @@ Install the release binary with checksum verification:
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -f -sL -O "https://github.com/evilmartians/lefthook/releases/download/v2.2.2/lefthook_2.2.2_Linux_x86_64.gz" &&
-curl -f -sL -o lefthook_checksums.txt "https://github.com/evilmartians/lefthook/releases/download/v2.2.2/lefthook_checksums.txt" &&
-grep -F "lefthook_2.2.2_Linux_x86_64.gz" lefthook_checksums.txt | sha256sum -c - &&
-gunzip -kf lefthook_2.2.2_Linux_x86_64.gz &&
+curl -f -sL -O "https://github.com/evilmartians/lefthook/releases/download/v2.3.1/lefthook_2.3.1_Linux_x86_64.gz" &&
+curl -f -sL -o lefthook_checksums.txt "https://github.com/evilmartians/lefthook/releases/download/v2.3.1/lefthook_checksums.txt" &&
+grep -F "lefthook_2.3.1_Linux_x86_64.gz" lefthook_checksums.txt | sha256sum -c - &&
+gunzip -kf lefthook_2.3.1_Linux_x86_64.gz &&
 mkdir -p "$HOME/.local/bin" &&
-install -m 755 lefthook_2.2.2_Linux_x86_64 "$HOME/.local/bin/lefthook" &&
+install -m 755 lefthook_2.3.1_Linux_x86_64 "$HOME/.local/bin/lefthook" &&
 "$HOME/.local/bin/lefthook" version &&
 echo "ok install"
 ```

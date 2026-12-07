@@ -39,14 +39,14 @@ Some skills originate from other authors. Their original attribution is preserve
 | `gron` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against gron 0.7.1) | MIT |
 | `grounded-citations` | 1.0.0 | Hasan Albehadili (h190k; adapted from work by Teknium) | MIT |
 | `hexyl` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against hexyl 0.17.0 official release binary, sha256-identical extracted binary from the official 0.17.0 amd64 .deb, same-version conda-forge 0.17.0 cross-check with byte-identical output on all probes, cross-checked on the Ubuntu 24.04 hexyl 0.8.0-2 build for the divergence row; upstream MIT/Apache-2.0 dual, LICENSE-MIT carries no holder line — author David Peter per Cargo.toml, skill text is original) | MIT |
-| `huggingface-hub` | 1.0.0 | Hasan Albehadili (h190k; rewritten from his local library draft — CLI behavior verified live against huggingface_hub 2.2.0) | MIT |
+| `huggingface-hub` | 1.1.0 | Hasan Albehadili (h190k; rewritten from his local library draft — CLI behavior verified live against huggingface_hub 2.2.0 and re-passed on 2.6.0) | MIT |
 | `humanizer` | 1.0.0 | blader/humanizer (Siqi Chen) | MIT |
 | `hyperfine` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against hyperfine 2.0.0, cross-checked on 1.19.0 and the Ubuntu 1.18.0 distro build) | MIT |
 | `jaq` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against jaq 3.1.2, jaq 2.3.0, and jq 1.8.2) | MIT |
 | `jc` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against jc 1.26.3 (PyPI install into a fresh venv; conda-forge 1.26.2 one patch behind at write time); upstream MIT per the repo LICENSE.md, "Copyright (c) 2020 Kelly Brazil"; skill text is original; recipes require jq) | MIT |
 | `jq` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against jq 1.8.2) | MIT |
 | `just` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against just 1.59.0 and the Ubuntu 1.21.0 distro build) | MIT |
-| `lefthook` | 1.0.0 | Arkweid / Evil Martians (evilmartians/lefthook; original — behavior verified live against the official lefthook 2.2.2 release binary) | MIT |
+| `lefthook` | 1.1.0 | Arkweid / Evil Martians (evilmartians/lefthook; original — behavior verified live against the official lefthook 2.2.2 and 2.3.1 release binaries) | MIT |
 | `mcporter` | 1.0.0 | openclaw/openclaw (OpenClaw Foundation; adapted from its mcporter skill, rewritten against openclaw/mcporter's own docs and its measured CLI) | MIT |
 | `merge-reconciler` | 1.0.0 | Hasan Albehadili (h190k) | MIT |
 | `miller` | 1.0.1 | Hasan Albehadili (h190k; original — behavior verified live against the official miller v6.23.1 release binary, sha256 verified against the GitHub per-asset digest, differential re-measure against a real miller 6.22.0 release binary, cross-checked on the Ubuntu 24.04 miller 6.11.0 build; upstream BSD-2-Clause, skill text is original) | MIT |
