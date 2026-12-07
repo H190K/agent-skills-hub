@@ -333,12 +333,14 @@ mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+4)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 2; pg_ctl -D "$A" promote -w >/dev/null
 psql -X -At -p $((P1+4)) -h "$SOCK" -d pgrew_r4_src -c 'INSERT INTO t VALUES (7)' >/dev/null
+psql -X -At -p $((P1+4)) -h "$SOCK" -d pgrew_r4_src -c "CREATE TABLE b(v text); INSERT INTO b SELECT md5(g::text) FROM generate_series(1,850000) g; DROP TABLE b;" >/dev/null
+psql -X -p $((P1+4)) -h "$SOCK" -d postgres -c 'CHECKPOINT' >/dev/null   # ~70MB past the fork puts the redo 4 segments ahead; the checkpoint recycles everything behind redo-4
 pg_ctl -D "$A" -m fast stop -w >/dev/null
 psql -X -d pgrew_r4_src -c 'INSERT INTO t VALUES (4)' >/dev/null
 BAD=$(pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -n 2>&1)
 echo "$BAD" | grep -m1 'could not find previous WAL record' && echo TRAP-FIRED
-for m in $(echo "$BAD" | sed -n 's|.*/pg_wal/\([0-9A-F]*\).*|\1|p'); do cp -n "$SRC/pg_wal/$m" "$A/pg_wal/$m" && echo "restored $m"; done
-pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -n 2>&1 | grep -m1 'Done!' && echo REMEDY-WORKED
+for m in $(echo "$BAD" | sed -n 's|.*/pg_wal/\([0-9A-F]*\).*|\1|p' | sort -u); do cp -n "$SRC/pg_wal/$m" "$A/pg_wal/$m" && echo "restored $m"; done
+pg_rewind --source-server="user=$U dbname=postgres" -D "$A" 2>&1 | grep -m1 'Done!' && echo REMEDY-WORKED
 pg_ctl -D "$A" -o "-p $((P1+4)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 3
 psql -X -At -p $((P1+4)) -h "$SOCK" -d pgrew_r4_src -c 'SELECT string_agg(v::text,chr(44)) FROM t'
@@ -347,15 +349,19 @@ psql -X -d postgres -c 'DROP DATABASE pgrew_r4_src'
 rm -rf "$A" "$A.log" "$SOCK"
 ```
 
-Expected: `TRAP-FIRED` — the slotless, keepless clone recycled its
-parent-timeline segments and the rewind's backward walk dies with
-`could not open file ".../pg_wal/<segment>": No such file or directory` +
-`could not find previous WAL record at ...`. After copying the named
-segments back from the source's `pg_wal` (measured working whenever the
-source still holds them), the re-run reaches `Done!` (`REMEDY-WORKED`) and
-the started directory reads `1,2,4` — the divergent `7` vanished with the
-rewind. If the source has already recycled the named segment too, nothing on
-disk can resurrect it — the burned-fixture case; restore the WAL from an
+Expected: `TRAP-FIRED` — the ~70MB differential plus the checkpoint supply
+the WAL pressure a real busy chain generates: the redo lands four segments
+past the fork, the recycle point sits at `redo - 4` segments, so the
+checkpoint recycles the parent-timeline segment still fronting the common
+history (the checkpointer's own log line counts it under `1 recycled`) and
+the rewind's backward walk dies with `could not open file
+".../pg_wal/<segment>": No such file or directory` + `could not find previous
+WAL record at ...`. After copying the named segment back from the source's
+`pg_wal` — the named one is a parent-timeline file the source still holds —
+the re-run reaches `Done!` (`REMEDY-WORKED`) and the started directory reads
+`1,2,4` — the divergent `7` vanished with the rewind. A deeper differential
+recycles the fork-timeline tail itself, and cp-back cannot resurrect a
+segment the source never had — the burned case; restore the WAL from an
 archive instead.
 
 ### Recipe R5 — the eligibility gate: the refusal on an un-armed clone
