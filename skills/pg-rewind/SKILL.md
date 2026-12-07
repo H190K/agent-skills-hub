@@ -327,7 +327,7 @@ psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgrew_r4_src'
 psql -X -d postgres -c 'CREATE DATABASE pgrew_r4_src'
 psql -X -d pgrew_r4_src -c 'CREATE TABLE t(v int PRIMARY KEY); INSERT INTO t VALUES (1),(2)'
 rm -rf "$A"
-pg_basebackup -U "$U" -D "$A" -X stream >/dev/null   # no -R, no slot: nothing pins WAL
+pg_basebackup -U "$U" -D "$A" -X stream -R --no-slot >/dev/null   # standby, but slotless (-R --no-slot) and keepless: nothing pins the source WAL
 printf "\nwal_log_hints = on\n" >> "$A/postgresql.conf"
 mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+4)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
