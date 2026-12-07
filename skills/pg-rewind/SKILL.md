@@ -2,7 +2,7 @@
 name: pg-rewind
 version: 1.0.0
 author: Hasan Albehadili
-description: "Resynchronize a diverged PostgreSQL 16 cluster with pg_rewind - rewind a promoted standby back to its old primary after a failover you want to undo. Covers the WAL-retention trap (could not find previous WAL record) with the wal_keep_size + replication-slot remedy, the checksums-or-wal_log_hints gate that lives in pg_control, the config-file overwrite that erases target-side settings (and resets wal_log_hints for the next rewind), and -R reattachment vs the detached no-wiring restart. Measured live on 16.15."
+description: "Resynchronize a diverged PostgreSQL 16 cluster with pg_rewind - rewind a promoted standby back to its old primary after a failover you want to undo. Covers the WAL-retention trap (could not find previous WAL record) with the wal_keep_size + replication-slot remedy, the checksums-or-wal_log_hints gate that lives in pg_control, the config-file overwrite that erases target-side settings and rewires replication, and -R reattachment vs the detached no-wiring restart. Measured live on 16.15."
 ---
 
 # pg-rewind — rewind a forked cluster to another copy, measured on 16.15
@@ -225,15 +225,16 @@ psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgrew_r1_src'
 psql -X -d postgres -c 'CREATE DATABASE pgrew_r1_src'
 psql -X -d pgrew_r1_src -c 'CREATE TABLE t(v int PRIMARY KEY); INSERT INTO t VALUES (1),(2)'
 rm -rf "$A"
-pg_basebackup -h "$SOCK" -p "$P1" -U "$U" -D "$A" -X stream -R --slot=pgrew_r1 --create-slot
+pg_basebackup -U "$U" -D "$A" -X stream -R --slot=pgrew_r1 --create-slot
 printf "\nwal_keep_size = '64MB'\nwal_log_hints = on\n" >> "$A/postgresql.conf"
+mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+1)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start
 sleep 3
 pg_ctl -D "$A" promote -w
 psql -X -At -p $((P1+1)) -h "$SOCK" -d pgrew_r1_src -c 'INSERT INTO t VALUES (7)'   # divergent write, must vanish
 pg_ctl -D "$A" -m fast stop -w
 psql -X -d pgrew_r1_src -c 'INSERT INTO t VALUES (4)'                                # source write, must survive
-pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D "$A" -R
+pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -R
 ls "$A/standby.signal"
 pg_ctl -D "$A" -o "-p $((P1+1)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start
 sleep 3
@@ -262,16 +263,17 @@ psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgrew_r2_src'
 psql -X -d postgres -c 'CREATE DATABASE pgrew_r2_src'
 psql -X -d pgrew_r2_src -c 'CREATE TABLE t(v int PRIMARY KEY); INSERT INTO t VALUES (1)'
 rm -rf "$A"
-pg_basebackup -h "$SOCK" -p "$P1" -U "$U" -D "$A" -X stream -R --slot=pgrew_r2 --create-slot
+pg_basebackup -U "$U" -D "$A" -X stream -R --slot=pgrew_r2 --create-slot
 printf "\nwal_keep_size = '64MB'\nwal_log_hints = on\n" >> "$A/postgresql.conf"
+mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+2)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 3; pg_ctl -D "$A" promote -w >/dev/null
 psql -X -At -p $((P1+2)) -h "$SOCK" -d pgrew_r2_src -c 'INSERT INTO t VALUES (7)' >/dev/null
 pg_ctl -D "$A" -m fast stop -w >/dev/null
 psql -X -d pgrew_r2_src -c 'INSERT INTO t VALUES (4)' >/dev/null
-pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D "$A" -n 2>&1 | grep -m1 'rewinding from last common checkpoint'
+pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -n 2>&1 | grep -m1 'rewinding from last common checkpoint'
 ls "$A/standby.signal" 2>/dev/null || echo "no standby.signal after dry-run (as measured)"
-pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D "$A" -R 2>&1 | grep -m1 'Done!'
+pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -R 2>&1 | grep -m1 'Done!'
 ls "$A/standby.signal"
 pg_ctl -D "$A" -o "-p $((P1+2)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 3
@@ -293,12 +295,13 @@ rode in. Same story, rc 0 both, artifacts only after the real run.
 ```bash
 P1="${PGPORT:-5432}"; U="${PGUSER:-postgres}"; SOCK="/tmp/pgrew_sock3.$P1"; A=/tmp/pgrew_r3
 pg_basebackup -R -D "$A" >/dev/null 2>&1
+mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+3)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 2
-pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D "$A" -n 2>&1 | grep -m1 'shut down cleanly'
+pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -n 2>&1 | grep -m1 'shut down cleanly'
 pg_rewind --source-pgdata="/tmp" -D "$A" -R 2>&1 | grep -m1 'no source server information'
 pg_ctl -D "$A" stop -w >/dev/null
-pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D /tmp/pgrew_nodir 2>&1 | grep -m1 'could not read permissions of directory'
+pg_rewind --source-server="user=$U dbname=postgres" -D /tmp/pgrew_nodir 2>&1 | grep -m1 'could not read permissions of directory'
 rm -rf "$A" "$A.log" "$SOCK"
 ```
 
@@ -312,22 +315,23 @@ the nonexistent `-D` prints
 ### Recipe R4 — the lost-WAL trap and the copy-back remedy
 
 ```bash
-P1="${PGPORT:-5432}"; U="${PGUSER:-postgres}"; SOCK="/tmp/pgrew_sock4.$P1"; A=/tmp/pgrew_r4; SRC="${PGDATA:?export PGDATA to the primary's data dir - the remedy copies from it}"
+P1="${PGPORT:-5432}"; U="${PGUSER:-postgres}"; SOCK="/tmp/pgrew_sock4.$P1"; A=/tmp/pgrew_r4; SRC="${PGDATA:?export PGDATA to the primary data dir; the remedy copies from it}"
 psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgrew_r4_src'
 psql -X -d postgres -c 'CREATE DATABASE pgrew_r4_src'
 psql -X -d pgrew_r4_src -c 'CREATE TABLE t(v int PRIMARY KEY); INSERT INTO t VALUES (1),(2)'
 rm -rf "$A"
-pg_basebackup -h "$SOCK" -p "$P1" -U "$U" -D "$A" -X stream >/dev/null   # no -R, no slot: nothing pins WAL
+pg_basebackup -U "$U" -D "$A" -X stream >/dev/null   # no -R, no slot: nothing pins WAL
 printf "\nwal_log_hints = on\n" >> "$A/postgresql.conf"
+mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+4)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 2; pg_ctl -D "$A" promote -w >/dev/null
 psql -X -At -p $((P1+4)) -h "$SOCK" -d pgrew_r4_src -c 'INSERT INTO t VALUES (7)' >/dev/null
 pg_ctl -D "$A" -m fast stop -w >/dev/null
 psql -X -d pgrew_r4_src -c 'INSERT INTO t VALUES (4)' >/dev/null
-BAD=$(pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D "$A" -n 2>&1)
+BAD=$(pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -n 2>&1)
 echo "$BAD" | grep -m1 'could not find previous WAL record' && echo TRAP-FIRED
 for m in $(echo "$BAD" | sed -n 's|.*/pg_wal/\([0-9A-F]*\).*|\1|p'); do cp -n "$SRC/pg_wal/$m" "$A/pg_wal/$m" && echo "restored $m"; done
-pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D "$A" -n 2>&1 | grep -m1 'Done!' && echo REMEDY-WORKED
+pg_rewind --source-server="user=$U dbname=postgres" -D "$A" -n 2>&1 | grep -m1 'Done!' && echo REMEDY-WORKED
 pg_ctl -D "$A" -o "-p $((P1+4)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 3
 psql -X -At -p $((P1+4)) -h "$SOCK" -d pgrew_r4_src -c 'SELECT string_agg(v::text,chr(44)) FROM t'
@@ -355,7 +359,7 @@ rm -rf "$A"; pg_basebackup -D "$A" >/dev/null 2>&1
 CH=$(pg_controldata "$A" | sed -n 's/Data page checksum version:  *//p')
 echo "clone checksum version: $CH (0 = the gate applies)"
 if [ "$CH" = "0" ]; then
-  pg_rewind -D "$A" --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" 2>&1 | grep -m1 'data checksums' && echo GATE-REFUSED
+  pg_rewind -D "$A" --source-server="user=$U dbname=postgres" 2>&1 | grep -m1 'data checksums' && echo GATE-REFUSED
 fi
 rm -rf "$A" "$A.log" "$SOCK"
 ```
@@ -375,14 +379,15 @@ single-user pass (control kept `off` through both).
 ```bash
 P1="${PGPORT:-5432}"; U="${PGUSER:-postgres}"; SOCK="/tmp/pgrew_sock6.$P1"; A=/tmp/pgrew_r6
 rm -rf "$A"
-pg_basebackup -h "$SOCK" -p "$P1" -U "$U" -D "$A" -X stream -R
+pg_basebackup -U "$U" -D "$A" -X stream -R
 printf "\nwal_keep_size = '64MB'\nwal_log_hints = on\n" >> "$A/postgresql.conf"
+mkdir -p "$SOCK"
 pg_ctl -D "$A" -o "-p $((P1+6)) -k $SOCK -c listen_addresses=''" -l "$A.log" -w start >/dev/null
 sleep 3; pg_ctl -D "$A" promote -w >/dev/null
 psql -X -At -p $((P1+6)) -h "$SOCK" -d postgres -c 'CREATE DATABASE pgrew_r6_d' >/dev/null
 pg_ctl -D "$A" -m immediate stop >/dev/null 2>&1
-pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D "$A" --no-ensure-shutdown 2>&1 | grep -m1 'shut down cleanly' && echo NOENSURE-REFUSED
-pg_rewind --source-server="host=$SOCK port=$P1 user=$U dbname=postgres" -D "$A" 2>&1 | grep -m1 'Done!'
+pg_rewind --source-server="user=$U dbname=postgres" -D "$A" --no-ensure-shutdown 2>&1 | grep -m1 'shut down cleanly' && echo NOENSURE-REFUSED
+pg_rewind --source-server="user=$U dbname=postgres" -D "$A" 2>&1 | grep -m1 'Done!'
 pg_controldata "$A" | grep -m1 'Database cluster state'
 rm -rf "$A" "$A.log" "$SOCK"
 ```
