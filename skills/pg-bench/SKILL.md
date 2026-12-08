@@ -95,9 +95,10 @@ Also measured on the init path:
 ## Running: duration, clients, and reading the statistics block
 
 Without `-t` or `-T`, a run is **10 transactions per client** (measured header
-`number of transactions per client: 10`). `-t` and `-T` are mutually
-exclusive: `error: specify either a number of transactions (-t) or a duration
-(-T), not both`. Every run vacuum-analyzes the tables first (drop it with
+`number of transactions per client: 10`). Only one of `-t`/`-T` is allowed:
+pass both and pgbench refuses with
+`error: specify either a number of transactions (-t) or a duration (-T), not
+both`. Every run vacuum-analyzes the tables first (drop it with
 `-n` when the data is already in cache and you are timing tight loops).
 
 The stdout block, verbatim anatomy:
@@ -159,16 +160,27 @@ functions and scale-aware math through the `:scale` variable. A few
 measured sharp edges:
 
 - **`\gset` must not abut a substituted `:variable`.** A line ending
-  `WHERE aid = :aid\gset` (defined variable, no space) aborts the run with a
-  server-side `ERROR:  syntax error at or near ""` where the offending
-  character is a **stray control byte right after the substituted value** —
-  pgbench itself injects it, the script file is clean bytes. The same line
-  with a space (`:aid \gset`) works, and adjacency to a literal
-  (`WHERE aid = 1\gset`) works too. Keep the whitespace.
+  `WHERE aid = :aid\gset` (defined variable, no space) is corrupt at the
+  source: pgbench ships a **stray control byte right after the substituted
+  value** into the SQL — the script file itself is clean bytes. Two measured
+  manifestations on 16.15, both going away with one space (`:aid \gset`):
+  with a constant `\set` value the run aborts rc 2 with a server-side
+  `ERROR:  syntax error at or near ""` where the offending character is the
+  control byte; with a function-computed value (`random_gaussian(...)`)
+  the corruption **kills the process instead**: SIGABRT, rc 134, core dumped,
+  `malloc(): invalid next size` on stderr and **nothing** from pgbench
+  itself. Adjacency to a literal (`WHERE aid = 1\gset`) never breaks — but
+  keep the whitespace everywhere.
 - **Undefined variables pass through, they do not fail locally.** `SELECT
   :nosuchvar` ships `:nosuchvar` to the server and dies there:
   `ERROR:  syntax error at or near ":"`. The client never mentions the
   variable name — check that every `:name` is set before the first use.
+- **SQL spans lines until `;`, a meta-command, or end of script.** A bare
+  newline does not end a statement: an unterminated `SELECT ...` line
+  followed by a second `SELECT 1` line was sent to the server as ONE query
+  and died with `syntax error at or near "SELECT"` pointing at the second
+  line (measured). Terminate statements with `;` like the built-in scripts
+  do. `\gset` on its own line after the query also terminates it.
 - **`\gset;` and a stray `\g` are parse-time refusals** (rc 1):
   `file.sql:1: invalid command in command "gset;"`. `\gset` on its own line
   after the query works.
@@ -220,10 +232,12 @@ progress: 1.0 s, 171.0 tps, lat 4.176 ms stddev 0.807, 0 failed, lag 0.099 ms, 3
   (Ubuntu 16.15-0ubuntu0.24.04.1)`, package `postgresql-16`; note that
   noble's distro feed has no `postgresql-contrib-16` — pgbench rides the
   server package). Version-coupled claims to re-measure on other majors: the
-  `-i` drop-then-create behavior, the `\gset`-adjacency control-byte failure,
-  undefined-variable pass-through, the `--errors` absence, the `-t`/`-T`/`0`
-  range refusals, the `default` builtin-name refusal, and
-  `--partition-method`'s dependency on `--partitions`.
+  `-i` drop-then-create behavior, both manifestations of the
+  `\gset`-adjacency defect (the rc-2 control-byte syntax error and the
+  heap-corruption SIGABRT), the SQL line-continuation rule, undefined-variable
+  pass-through, the `--errors` absence, the `-t`/`-T`/`0` range refusals, the
+  `default` builtin-name refusal, and `--partition-method`'s dependency on
+  `--partitions`.
 - Flag inventory quoted from `pgbench --help` on 16.15; refusal lines are
   verbatim measured stderr with paths elided.
 
@@ -254,7 +268,7 @@ DB=pgbench_r2
 psql -X -d postgres -c "DROP DATABASE IF EXISTS $DB"
 psql -X -d postgres -c "CREATE DATABASE $DB"
 pgbench -i -q "$DB"
-pgbench -n -c 2 -t 5 "$DB" > /tmp/pgbench_r2.out 2> /tmp/pgbench_r2.err
+pgbench -c 2 -t 5 "$DB" > /tmp/pgbench_r2.out 2> /tmp/pgbench_r2.err
 echo "-- stdout --"; grep -E '^(tps|latency average|initial connection|transaction type)' /tmp/pgbench_r2.out
 echo "-- stderr --"; cat /tmp/pgbench_r2.err
 psql -X -d postgres -c "DROP DATABASE $DB"
@@ -272,11 +286,14 @@ DB=pgbench_r3
 psql -X -d postgres -c "DROP DATABASE IF EXISTS $DB"
 psql -X -d postgres -c "CREATE DATABASE $DB"
 pgbench -i -q "$DB"
-pgbench -b list 2>&1 | grep -c builtin
-pgbench --show-script default 2>&1 | grep 'no builtin script found'
-echo "rc was $?"                                 # the refusal is rc 1 — expected, do not abort
+pgbench -b list 2>&1 | grep -c '<builtin:'
+pgbench --show-script default 2> /tmp/pgbench_r3.err
+RC=$?
+echo "refusal rc was $RC"                         # the refusal is rc 1 — expected, do not abort
+grep 'no builtin script found' /tmp/pgbench_r3.err
 pgbench --show-script tpcb-like 2>&1 | grep 'UPDATE pgbench_accounts'
 pgbench -n -c 1 -t 6 -b select-only@2 -b simple-update@1 "$DB" | grep 'transaction type: multiple scripts'
+rm -f /tmp/pgbench_r3.err
 psql -X -d postgres -c "DROP DATABASE $DB"
 ```
 
@@ -291,18 +308,23 @@ DB=pgbench_r4; S=/tmp/pgbench_r4.sql; BAD=/tmp/pgbench_r4_bad.sql
 psql -X -d postgres -c "DROP DATABASE IF EXISTS $DB"
 psql -X -d postgres -c "CREATE DATABASE $DB"
 pgbench -i -q "$DB"
-printf '\\set aid random_gaussian(1, 100000 * :scale, 2.0)\nSELECT abalance FROM pgbench_accounts WHERE aid = :aid\\gset\nSELECT :abalance\n' > "$BAD"
-pgbench -n -c 1 -t 1 -f "$BAD" "$DB" > /dev/null 2> /tmp/pgbench_r4_err
-grep 'aborted' /tmp/pgbench_r4_err; echo "bad-script rc was $?"   # rc 2 — expected trap, do not abort
+printf '\\set aid 1\nSELECT abalance FROM pgbench_accounts WHERE aid = :aid\\gset\nSELECT :abalance\n' > "$BAD"
+pgbench -n -c 1 -t 1 -f "$BAD" "$DB" > /dev/null 2> /tmp/pgbench_r4.err
+RC=$?
+echo "bad-script rc was $RC"                                      # rc 2 — expected trap
+grep 'syntax error' /tmp/pgbench_r4.err
 sed 's/:aid\\gset/:aid \\gset/' "$BAD" > "$S"
 pgbench -n -c 1 -t 3 -r -f "$S" "$DB" | grep -E 'statement latencies|failed transactions: 0'
 psql -X -d postgres -c "DROP DATABASE $DB"
-rm -f "$S" "$BAD" /tmp/pgbench_r4_err
+rm -f "$S" "$BAD" /tmp/pgbench_r4.err
 ```
 
 Expected: the adjacent `\gset` aborts the run (rc 2) with the control-byte
 syntax error; the same script with one space runs clean and `-r` shows
 `statement latencies in milliseconds and failures:` with zero failures.
+(The same defect with a function-computed `\set` value went further measured
+— a core-dumped SIGABRT with no pgbench message at all — which is why the
+recipe pins the constant-value shape: same defect, greppable failure.)
 
 ### Recipe R5 — progress, throttle lag, and skipped-transaction accounting
 
@@ -334,10 +356,13 @@ mkdir -p "$LOGD" && cd "$LOGD"
 pgbench -n -c 1 -t 2 -l "$DB" > /dev/null 2>&1
 ls -1 pgbench_log.* 
 head -1 pgbench_log.* | awk '{print NF}'                          # 6 columns
-pgbench -n -c 1 -T 1 --aggregate-interval=1 "$DB" 2>&1 | grep 'log aggregation is allowed'
-echo "refusal rc was $?"                                          # rc 1 — expected, do not abort
-pgbench -n -c 1 -T 1 --sampling-rate=0.5 "$DB" 2>&1 | grep 'log sampling'
-cd /; rm -rf "$LOGD"
+pgbench -n -c 1 -T 1 --aggregate-interval=1 "$DB" 2> /tmp/pgbench_r6.err
+RC=$?
+echo "refusal rc was $RC"                                         # rc 1 — expected, do not abort
+grep 'log aggregation is allowed' /tmp/pgbench_r6.err
+pgbench -n -c 1 -T 1 --sampling-rate=0.5 "$DB" 2>> /tmp/pgbench_r6.err
+grep 'log sampling' /tmp/pgbench_r6.err
+cd /; rm -rf "$LOGD" /tmp/pgbench_r6.err
 psql -X -d postgres -c "DROP DATABASE $DB"
 ```
 
