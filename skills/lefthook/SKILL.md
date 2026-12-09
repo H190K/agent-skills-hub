@@ -1,29 +1,29 @@
 ---
 name: lefthook
-version: 1.1.0
+version: 1.1.1
 author: H190K
 license: MIT
-description: "Use when setting up or debugging git hooks with lefthook - install/uninstall/skip mechanics, the run-time hook auto-install (sync hooks) that LEFTHOOK_NO_AUTO_INSTALL=1 suppresses, the 2.3.1 template change ({staged_files} unbraced now, {all_files} = tracked files, {files} responds only to --all-files), validate, piped vs parallel execution, stage_fixed, core.hooksPath conflicts; measured on the official 2.2.2 and 2.3.1 release binaries."
+description: "Use when setting up or debugging git hooks with lefthook - install/uninstall/skip mechanics, the run-time hook auto-install (sync hooks) that LEFTHOOK_NO_AUTO_INSTALL=1 suppresses, the v2.3 template change ({staged_files} unbraced now, {all_files} = tracked files, {files} responds only to --all-files), validate, piped vs parallel execution, stage_fixed, core.hooksPath conflicts; measured on the official 2.2.2, 2.3.1 and 2.3.2 release binaries."
 ---
 
-# lefthook — git hooks manager, measured on 2.2.2 with a 2.3.1 differential
+# lefthook — git hooks manager, measured on 2.2.2 with 2.3.1/2.3.2 differentials
 
-`lefthook` ([evilmartians/lefthook](https://github.com/evilmartians/lefthook), licence MIT — the LICENSE file says "Copyright (c) 2019 Arkweid") is a fast single-binary git hooks manager. Everything here is original text measured live on **v2.2.2** (the official `Linux_x86_64` `.gz` release asset, sha256-verified against the release's `lefthook_checksums.txt`) and cross-checked on the conda-forge 2.2.2 build — `--help` byte-identical (same md5); a second pass re-measured the changed areas on **v2.3.1** (2026-12-07, official `.gz`, sha256-verified) — see the differential section. The v2 line introduced a `jobs` config vocabulary; the legacy `commands` vocabulary still executes (measured).
+`lefthook` ([evilmartians/lefthook](https://github.com/evilmartians/lefthook), licence MIT — the LICENSE file says "Copyright (c) 2019 Arkweid") is a fast single-binary git hooks manager. Everything here is original text measured live on **v2.2.2** (the official `Linux_x86_64` `.gz` release asset, sha256-verified against the release's `lefthook_checksums.txt`) and cross-checked on the conda-forge 2.2.2 build — `--help` byte-identical (same md5); a second pass re-measured the changed areas on **v2.3.1** (2026-12-07, official `.gz`, sha256-verified) — see the differential section; a third pass re-measured the output re-render on **v2.3.2** (2026-12-09, sha256 `19fe5263`) — see the 2.3.2 delta. The v2 line introduced a `jobs` config vocabulary; the legacy `commands` vocabulary still executes (measured).
 
 ## Install and verify
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -f -sL -O "https://github.com/evilmartians/lefthook/releases/download/v2.3.1/lefthook_2.3.1_Linux_x86_64.gz" &&
-curl -f -sL -o lefthook_checksums.txt "https://github.com/evilmartians/lefthook/releases/download/v2.3.1/lefthook_checksums.txt" &&
-grep -F "lefthook_2.3.1_Linux_x86_64.gz" lefthook_checksums.txt | sha256sum -c - &&
-gunzip -kf lefthook_2.3.1_Linux_x86_64.gz &&
+curl -f -sL -O "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_Linux_x86_64.gz" &&
+curl -f -sL -o lefthook_checksums.txt "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_checksums.txt" &&
+grep -F "lefthook_2.3.2_Linux_x86_64.gz" lefthook_checksums.txt | sha256sum -c - &&
+gunzip -kf lefthook_2.3.2_Linux_x86_64.gz &&
 mkdir -p "$HOME/.local/bin" &&
-install -m 755 lefthook_2.3.1_Linux_x86_64 "$HOME/.local/bin/lefthook" &&
+install -m 755 lefthook_2.3.2_Linux_x86_64 "$HOME/.local/bin/lefthook" &&
 "$HOME/.local/bin/lefthook" version
 ```
 
-The release carries per-arch `.gz` payloads plus `.deb`/`.rpm`/`.apk` and a `lefthook_checksums.txt` sidecar; sha256 of the 2.3.1 x86_64 payload starts `985c0bfe` (the 2.2.2 payload measured originally starts `2b8d7fd5`). Note the `-c -` verify names the upstream asset (`lefthook_2.3.1_Linux_x86_64.gz`) — download under its upstream name or the check reads nothing. Other measured/documented sources: `conda install -c conda-forge lefthook` (2.2.2 there too — cross-checked byte-identical `--help`), npm `@evilmartians/lefthook` (the hook wrapper probes several `node_modules` layouts itself), `go install`, brew. Invoke the binary by installed path in scripts; nothing here assumes PATH membership.
+The release carries per-arch `.gz` payloads plus `.deb`/`.rpm`/`.apk` and a `lefthook_checksums.txt` sidecar; sha256 of the 2.3.1 x86_64 payload starts `985c0bfe`, the 2.3.2 payload starts `19fe5263` (the 2.2.2 payload measured originally starts `2b8d7fd5`). Note the `-c -` verify names the upstream asset (`lefthook_2.3.2_Linux_x86_64.gz` on current releases) — download under its upstream name or the check reads nothing. Other measured/documented sources: `conda install -c conda-forge lefthook` (2.2.2 there too — cross-checked byte-identical `--help`), npm `@evilmartians/lefthook` (the hook wrapper probes several `node_modules` layouts itself), `go install`, brew. Invoke the binary by installed path in scripts; nothing here assumes PATH membership.
 
 ## How hooks resolve the binary — read before deleting it
 
@@ -52,8 +52,8 @@ Consequence measured live: a repo whose wrapper baked a 2.2.2 path still answere
 `lefthook run <hook>` executes a group by name and re-syncs hooks every call (the `sync hooks: ✔️(...)` line). Measured contract, all exit codes read unpiped:
 
 - unknown group → `Error: hook <name> doesn't exist in the config`, rc 1; no name at all → `Error: hook name missing`, rc 1.
-- commands that reference no file templates are **skipped when nothing is staged** — `(skip) no files for inspection`, rc 0. Nothing to debug here: an empty stage is a silent skip, not an error.
-- a command failing (any exit) → the run summary shows `✗ name`, prints `exit status N`, and **lefthook always returns rc 1** — the child's exit code (3, 4 measured) never propagates. Gate scripts can't distinguish failure kinds by rc, only by output.
+- commands that reference no file templates are **skipped when nothing is staged** — `(skip) no files for inspection`, rc 0 (row form on 2.3.x: `○ t  · no matching staged files`). Nothing to debug here: an empty stage is a silent skip, not an error.
+- a command failing (any exit) → the run summary shows `✗ name`, prints `exit status N`, and **lefthook always returns rc 1** — the child's exit code (3, 4 measured) never propagates. Gate scripts can't distinguish failure kinds by rc, only by output. (Row form on 2.3.x: `✗ second  · <1ms`; see the 2.3.2 delta.)
 - empty stage with `--force` → commands run anyway (rc 0); `--all-files` replaces file templates with `{all_files}` regardless of staging.
 - `lefthook run --no-auto-install` disables the implicit hook sync.
 
@@ -67,6 +67,15 @@ Measured on the official 2.3.1 `Linux_x86_64` release binary (sha256 starting `9
 - **New result format.** Runs end with `✓ 5 passed · 1 skipped · 9ms` plus per-command rows (`○ t4 · no matching files`, `✓ t1 · 1ms`).
 - **`validate` gained schema checking.** Good config → `All good` rc 0; a real YAML error (tab character) → rc 1 `Error: yaml: line 2: found character that cannot start any token` on stderr; a **schema violation** (unknown key `unknown_key_xyz` under a hook) → rc 1 with the violation on *stdout* (`unknown_key_xyz: No values are allowed because the schema is set to 'false'`) and `Error: validation failed for main config` on stderr — check both streams.
 - **Banner shape changed.** Piped output still colorizes (ESC sequences verified with the default `--colors auto`), but the banner is now `› lefthook  v2.3.1 · pre-commit` (hook name emphasized) instead of the 2.2.2 boxing (`│ 🥊 lefthook  v2.2.2 … │`).
+
+## The 2.3.2 delta — the run report re-rendered (measured live 2026-12-09)
+
+Measured on the official 2.3.2 `Linux_x86_64` release binary (sha256 starting `19fe5263`, verified against its `lefthook_checksums.txt`). v2.3.2's changelog is output fixes; **semantics did not move** — templates, skip conditions, auto-install, `stage_fixed` and the kill-switches all re-verified unchanged. What changed:
+
+- **The summary is a padded table now.** Every run ends with a `────…` rule, then a count line, then per-command rows column-justified — measured verbatim: `✗ 1 failed · 1 passed · 1 skipped · 2ms` / `○ third   · broken pipe` / `✓ first   · 1ms`. The count line reads `✓ N passed · N skipped · <Tms>` on clean runs, `○ 1 skipped · <1ms` when only skips remain.
+- **Rows no longer carry the literal `(skip)` marker** — skip rows are the `○` bullet (`○ t  · no matching files`). The reason strings survive byte-for-byte, though: `hook setting`, `by condition`, `broken pipe`, `no matching staged files` (plain command, empty stage), `no matching files` (file templates matched nothing). Recipes/scripts that grepped `(skip) <reason>` must switch to `<reason>`.
+- **`validate`'s success line is lowercase now: `› all good`** (2.3.1 printed `All good`). The failing shapes are unchanged: YAML parse error → rc 1 `Error: yaml: …` on stderr; schema violation → rc 1 with the violation detail on stdout and `Error: validation failed for main config` on stderr.
+- The count line reports the **group's own wall time**, not the sum of job times (upstream fix; a `1ms` job inside a 2ms group showed `2ms`) — don't reconcile row times against it.
 
 ## File templates — the v2 trap section (measured on 2.2.2; shape changes on 2.3.1 above)
 
@@ -90,7 +99,7 @@ printf '%s' "$out" | grep -q 'T2={staged_files_json}' &&
 echo "ok template-matrix"
 ```
 
-(`t1`'s expected line is the 2.3.1 shape — the expansion is unbraced; 2.2.2 printed the same command's output brace-wrapped, `T1={f.txt}`. `t2` *runs* on every line — literal passthrough is not an error — which is why the silent-skip `{files}` and the literal `_json` variants are easy to ship without noticing.)
+(`t1`'s expected line is the 2.3.x shape — the expansion is unbraced; 2.2.2 printed the same command's output brace-wrapped, `T1={f.txt}`. `t2` *runs* on every line — literal passthrough is not an error — which is why the silent-skip `{files}` and the literal `_json` variants are easy to ship without noticing. On 2.3.x the summary below `t1`/`t2` is the padded table with the leading `────` rule.)
 
 ## Skipping — documented forms that work, and one that doesn't
 
@@ -102,12 +111,12 @@ Measured at hook level and command level, against the current upstream `docs/con
 - Command-level `skip: [- run: 'test ${SKIP_ME} -eq 1']` works: the command runs while `test` fails and shows `(skip) by condition` when it succeeds (measured both ways).
 - The **v1-era dict form** `skip: {ref: main}` or `skip: {merge: true}` at hook level is **silently inert** on 2.2.2: the command runs, rc 0, no warning — measured through both a manual `lefthook run` and a real `git commit`. If old configs "stopped skipping", rewrite to the list/string forms above.
 
-The skip reasons echo distinct strings — `hook setting`, `by condition`, `no matching staged files` (2.2.2; spelled `no matching files` on 2.3.1; templates/glob matched nothing), `broken pipe` (see below) — usable for asserting behavior in tests.
+The skip reasons echo distinct strings — `hook setting`, `by condition`, `no matching staged files` (2.2.2; spelled `no matching files` on 2.3.1; templates/glob matched nothing), `broken pipe` (see below) — usable for asserting behavior in tests. On 2.3.x the rows carry no `(skip)` word: `○ t  · by condition` (the marker became the bullet).
 
 ## piped vs parallel
 
 - Default: commands run in parallel; all still run when one fails, summary collects `✗` lines, rc 1.
-- `piped: true` runs groups/commands **sequentially in config order** and on failure aborts the rest: measured `third (skip) broken pipe` after `second` exited 3. The phrase reads like an OS error; it is lefthook's abort marker, ignore no pipes.
+- `piped: true` runs groups/commands **sequentially in config order** and on failure aborts the rest: measured `third` skipped with the broken-pipe reason after `second` exited 3 (`○ third  · broken pipe` on 2.3.x; 2.2.2 wrote `third (skip) broken pipe`). The phrase reads like an OS error; it is lefthook's abort marker, ignore no pipes.
 - rc is 1 in both modes; only the summary distinguishes.
 
 ## stage_fixed
@@ -135,12 +144,12 @@ Install the release binary with checksum verification:
 
 ```bash
 cd "$(mktemp -d)" &&
-curl -f -sL -O "https://github.com/evilmartians/lefthook/releases/download/v2.3.1/lefthook_2.3.1_Linux_x86_64.gz" &&
-curl -f -sL -o lefthook_checksums.txt "https://github.com/evilmartians/lefthook/releases/download/v2.3.1/lefthook_checksums.txt" &&
-grep -F "lefthook_2.3.1_Linux_x86_64.gz" lefthook_checksums.txt | sha256sum -c - &&
-gunzip -kf lefthook_2.3.1_Linux_x86_64.gz &&
+curl -f -sL -O "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_2.3.2_Linux_x86_64.gz" &&
+curl -f -sL -o lefthook_checksums.txt "https://github.com/evilmartians/lefthook/releases/download/v2.3.2/lefthook_checksums.txt" &&
+grep -F "lefthook_2.3.2_Linux_x86_64.gz" lefthook_checksums.txt | sha256sum -c - &&
+gunzip -kf lefthook_2.3.2_Linux_x86_64.gz &&
 mkdir -p "$HOME/.local/bin" &&
-install -m 755 lefthook_2.3.1_Linux_x86_64 "$HOME/.local/bin/lefthook" &&
+install -m 755 lefthook_2.3.2_Linux_x86_64 "$HOME/.local/bin/lefthook" &&
 "$HOME/.local/bin/lefthook" version &&
 echo "ok install"
 ```
@@ -187,7 +196,7 @@ echo x >> a.txt && git add a.txt &&
 LH="$HOME/.local/bin/lefthook" &&
 printf 'pre-commit:\n  skip: true\n  commands:\n    t:\n      run: echo NEVER\n' > lefthook.yml &&
 out="$($LH run pre-commit --colors off)" &&
-printf '%s' "$out" | grep -q '(skip) hook setting' &&
+printf '%s' "$out" | grep -q 'hook setting' &&
 [ -z "$(LEFTHOOK=0 $LH run pre-commit --colors off)" ] &&
 printf 'pre-commit:\n  commands:\n    t:\n      run: echo NEVER\n' > lefthook.yml &&
 if $LH run no-such-hook >/dev/null 2>&1; then echo "unexpected pass"; exit 1; fi &&
@@ -204,7 +213,7 @@ echo x >> a.txt && git add a.txt &&
 LH="$HOME/.local/bin/lefthook" &&
 printf 'pre-commit:\n  piped: true\n  commands:\n    first:\n      run: echo ONE\n    second:\n      run: exit 3\n    third:\n      run: echo THREE\n' > lefthook.yml &&
 out="$($LH run pre-commit --colors off)" ; rc=$? &&
-printf '%s' "$out" | grep -q '(skip) broken pipe' &&
+printf '%s' "$out" | grep -q 'broken pipe' &&
 printf '%s' "$out" | grep -q 'exit status 3' &&
 [ "$rc" -eq 1 ] &&
 echo "ok piped-abort"
@@ -212,4 +221,4 @@ echo "ok piped-abort"
 
 ## Version honesty
 
-Everything above was measured only on **v2.2.2** (official release binary, sha256 `2b8d7fd5...` vs the release `lefthook_checksums.txt`; conda-forge 2.2.2 build `--help`-identical). lefthook moves fast (v1→v2 renamed semantics that still silently run), so before quoting a specific flag, banner or skip-reason string to a stranger, re-measure against the newest release with `lefthook version` and `lefthook run <hook> --colors off` on a scratch repo.
+Everything above was measured only on **v2.2.2** (official release binary, sha256 `2b8d7fd5...` vs the release `lefthook_checksums.txt`; conda-forge 2.2.2 build `--help`-identical), with the 2.3.1 and 2.3.2 passes above re-measuring the current v2.3 shapes (the 2.3.2 render is what recipes assert). lefthook moves fast (v1→v2 renamed semantics that still silently run), so before quoting a specific flag, banner or skip-reason string to a stranger, re-measure against the newest release with `lefthook version` and `lefthook run <hook> --colors off` on a scratch repo.

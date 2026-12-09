@@ -16,6 +16,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `blogwatcher` | 2.2.0 | JulienTant (fork of Hyaxia/blogwatcher) | MIT |
 | `code-review-reception` | 1.1.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `coding-development` | 1.15.0 | Hasan Albehadili (h190k) | MIT |
+| `curl` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the distro curl 8.5.0 build (8.5.0-2ubuntu10.16) with local HTTP/TLS/unix-socket probe servers plus example.com and postman-echo for two network recipes; upstream MIT-style licence, copyright Daniel Stenberg per the curl LICENSE; skill text is original) | MIT |
 | `dasel` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the official TomWright/dasel v3.11.2 release binary, sha256 verified against the GitHub per-asset digest, conda-forge 3.11.2 cross-checked with an md5-identical --help, v2.6.0 divergence row measured on Ubuntu noble's apt build; upstream MIT, holder "Tom Wright" from the source-tarball LICENSE, skill text is original) | MIT |
 | `delta` | 1.0.1 | Hasan Albehadili (h190k; original — behavior verified live against delta 0.23.0, byte-identical extracted binaries from the official git-delta 0.23.0 amd64 .debs, cross-checked on the Ubuntu 24.04 git-delta 0.16.5-5 build; upstream MIT, holder "Dan Davison" from the source-tarball LICENSE, skill text is original) | MIT |
 | `difftastic` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against difftastic 0.72.0 official release binary, same-version conda-forge 0.72.0 cross-check with byte-identical text and JSON output; upstream MIT, holder "Wilfred Hughes" from the source-tarball LICENSE, skill text is original) | MIT |
@@ -46,7 +47,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `jc` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against jc 1.26.3 (PyPI install into a fresh venv; conda-forge 1.26.2 one patch behind at write time); upstream MIT per the repo LICENSE.md, "Copyright (c) 2020 Kelly Brazil"; skill text is original; recipes require jq) | MIT |
 | `jq` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against jq 1.8.2) | MIT |
 | `just` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against just 1.59.0 and the Ubuntu 1.21.0 distro build) | MIT |
-| `lefthook` | 1.1.0 | Arkweid / Evil Martians (evilmartians/lefthook; original — behavior verified live against the official lefthook 2.2.2 and 2.3.1 release binaries) | MIT |
+| `lefthook` | 1.1.1 | Arkweid / Evil Martians (evilmartians/lefthook; original — behavior verified live against the official lefthook 2.2.2, 2.3.1 and 2.3.2 release binaries) | MIT |
 | `mcporter` | 1.0.0 | openclaw/openclaw (OpenClaw Foundation; adapted from its mcporter skill, rewritten against openclaw/mcporter's own docs and its measured CLI) | MIT |
 | `merge-reconciler` | 1.0.0 | Hasan Albehadili (h190k) | MIT |
 | `miller` | 1.0.1 | Hasan Albehadili (h190k; original — behavior verified live against the official miller v6.23.1 release binary, sha256 verified against the GitHub per-asset digest, differential re-measure against a real miller 6.22.0 release binary, cross-checked on the Ubuntu 24.04 miller 6.11.0 build; upstream BSD-2-Clause, skill text is original) | MIT |
