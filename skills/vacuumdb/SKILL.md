@@ -2,7 +2,7 @@
 name: vacuumdb
 version: 1.0.0
 author: Hasan Albehadili
-description: "Vacuum, analyze or freeze a whole PostgreSQL cluster from the command line — select exact tables or schemas, run the three-stage statistics build after a restore or bulk load, prioritize wraparound work by xid age, parallelize with -j/-P, and read the exact VACUUM statements via -e. Use for stale planner statistics or plan regressions after heavy writes, disk reclaiming, or wraparound warnings. Measured traps: -t takes exact names (no globs, silent case folding), non-owner vacuums skip at rc 0, and a mid-run server death still exits 0."
+description: "Vacuum, analyze or freeze a whole PostgreSQL cluster from the command line — select exact tables or schemas, run the three-stage statistics build after a restore or bulk load, filter tables by xid age for wraparound sweeps, and read the exact VACUUM statements via -e. Use for stale planner statistics after heavy writes or wraparound warnings. Measured traps: -t takes exact names (no globs, silent case folding), non-owner vacuums skip at rc 0, and a mid-run server death still exits 0."
 ---
 
 # vacuumdb — cluster-wide VACUUM and ANALYZE, measured on 16.16
