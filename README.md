@@ -4,7 +4,7 @@ Drop-in **agent skills** for Claude Code, OpenAI Codex, and OpenCode. One source
 folder per skill, in the `SKILL.md` format all three agents already read.
 
 - **Pure markdown.** No scripts, no build step, no dependencies. Clone it and read it.
-- **86 skills**, each self-contained and framework-neutral
+- **87 skills**, each self-contained and framework-neutral
 - **MIT licensed**, upstream authors credited per skill
 - **Kept current** — reviewed and revised regularly; see [How this stays current](#how-this-stays-current)
 
@@ -90,6 +90,7 @@ folder per skill, in the `SKILL.md` format all three agents already read.
 | [`typos`](skills/typos/SKILL.md) | Source-code spell checker — scan identifiers, strings, comments and filenames, auto-fix or diff, per-word and pattern-based ignores, exit codes 0/2/64/78; measured live on typos-cli 1.51.1. | `1.0.0` |
 | [`using-git-worktrees`](skills/using-git-worktrees/SKILL.md) | Isolate feature work in its own workspace and verify a clean baseline first. | `1.0.0` |
 | [`uv`](skills/uv/SKILL.md) | One binary for Python venvs, projects, lockfiles and one-shot tools — `uv venv` with system-first interpreter discovery, init/add/lock/sync with `uv.lock` hashes, PEP 723 inline-dependency scripts, `uvx` cold/warm latencies, the pip-compatible surface that refuses an ambiguous target env, offline/cache rc behavior, managed-Python controls, and the measured exit-code matrix (child-rc propagation, rc-2 resolver family). Measured live on uv 0.13.10 (dual MIT OR Apache-2.0). | `1.0.0` |
+| [`vacuumdb`](skills/vacuumdb/SKILL.md) | Vacuum/analyze a whole PostgreSQL cluster from the command line — the exact-name table selection with its case-folding and no-glob traps, the flag→`VACUUM (...)` statement machine read via `-e`, the three-stage statistics build (1 / 10 / default targets) after restores and bulk loads, xid-age wraparound filters, `-j`/`-P` concurrency against lock holders, and the rc 0 despite mid-run server death trap. Measured live on vacuumdb 16.16. | `1.0.0` |
 | [`verification-before-completion`](skills/verification-before-completion/SKILL.md) | Check what counts as evidence before reporting work as done. | `1.1.0` |
 | [`watchexec`](skills/watchexec/SKILL.md) | Rerun commands on file changes — the default-shell join trap that silently rewrites `sh -c`, the self-trigger loop from commands writing into the watch tree, do-nothing/queue/restart/signal busy modes, ignore discovery that works without git, the measured JSON event schema, `--clear` escape bytes on pipes and the signal/exit taxonomy. Measured live on watchexec 2.8.0. | `1.0.0` |
 | [`weather`](skills/weather/SKILL.md) | Current weather, forecasts and sunrise/sunset in one no-key curl — formats, JSON field map, resolution gotchas measured live. | `1.0.0` |
