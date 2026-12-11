@@ -16,7 +16,7 @@ binary: `uv venv` makes an environment in milliseconds, `uv add/lock/sync` maint
 + `uv.lock` pair, `uv run` executes against the project environment, `uv pip compile/install` serve
 a pip-compatible surface, and `uvx` runs a tool from PyPI without installing it anywhere.
 
-Everything below was measured against a real build (PyPI `uv` 0.13.10, 2026-11-25; upstream
+Everything below was measured against a real build (PyPI `uv` 0.13.13, re-passed 2026-12-11 on the same probe battery; upstream
 [git](https://github.com/astral-sh/uv), ~92k stars, dual-licensed **MIT OR Apache-2.0** —
 `LICENSE-MIT` and `LICENSE-APACHE` both ship in the repo root, MIT holder "Copyright (c) 2025
 Astral Software Inc."). uv releases very fast — re-run the probe recipes in this skill after any
