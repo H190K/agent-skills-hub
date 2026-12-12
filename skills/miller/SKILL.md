@@ -1,10 +1,10 @@
 ---
 name: miller
-version: 1.0.1
+version: 1.0.2
 author: H190K
 license: MIT
 platforms: [linux, macos, windows]
-description: "Use when converting, filtering, joining, or summarizing column-shaped data - CSV, TSV, JSON, JSONL, DKVP, NIDX, XTAB - from a terminal: miller (mlr) is a typed streaming record processor whose RFC4180 quoting survives commas inside fields, where awk and cut do not, and whose CSV endpoints make it friendlier than jq for tabular output. Covers type-inference edges, the inverted join -f flag, schema fail-closed, in-place edits. Measured on the v6.23.1 release, cross-checked on 6.22.0 and 6.11.0."
+description: "Use when converting, filtering, joining, or summarizing column-shaped data - CSV, TSV, JSON, JSONL, DKVP, NIDX, XTAB - from a terminal: miller (mlr) is a typed streaming record processor whose RFC4180 quoting survives commas inside fields, where awk and cut do not, and whose CSV endpoints make it friendlier than jq for tabular output. Covers the inverted join -f flag, schema fail-closed, in-place edits; TTY output caret-escapes C0 controls since 6.24. Measured differentially through v6.24.0, cross-checked on 6.22.0 and 6.11.0."
 ---
 
 # miller — typed record processing for CSV, TSV, JSON, and friends
@@ -21,7 +21,11 @@ both except error-message punctuation; **re-measured differentially on the
 v6.23.1 release binary (2026-12-02)**: every claim below reproduced on 6.23.1
 except the items noted in place (the TSV BOM fix now ships, the flag list grew
 to 715, and the mixed-comparison wording below was corrected in both versions).
-Upstream is BSD-2-Clause (John Kerl); the skill text here is original.
+**Re-measured again on the official v6.24.0 release (2026-12-12)**: every
+example command in this skill reproduced (a 20-command battery over the
+fixtures here, rc 0 across the board); the flag list is 722 lines there, and
+6.24 adds the terminal caret-escaping behavior described below — the only new
+wrinkle found. Upstream is BSD-2-Clause (John Kerl); the skill text here is original.
 
 ## The record-stream model — read this first
 
@@ -34,9 +38,22 @@ Upstream is BSD-2-Clause (John Kerl); the skill text here is original.
   format flags like `--icsv --ojson`.
 - `mlr --help` itself barely helps (it is ~13 lines of pointers). The real
   surfaces: `mlr help topics`, `mlr -l` (74 verbs, one per line),
-  `mlr -g` (715 lines of flags), `mlr help verb <name>`,
+  `mlr -g` (715 lines of flags on 6.23.1, **722 on 6.24.0**), `mlr help verb <name>`,
   `mlr help type-arithmetic-info`, and `mlr help find <word>` when you can not
   remember a name.
+
+## Terminal caret-escaping lands in 6.24
+
+When output goes to a **terminal**, 6.24 caret-escapes ESC, BEL and other C0
+control characters found in field names and values (`cat -v` style — ESC shows
+as `^[`), so untrusted data can no longer rewrite your title bar or screen.
+Measured byte-level: the same file with an ESC+BEL field produced 10 raw `0x1b`
+bytes on a pty before 6.24 behavior (`--pass-terminal-escapes`) and 8 under the
+new default (the two data bytes became literal text; Miller's own styling
+escapes remain), while a **pipe** kept all 2 raw data bytes — output to pipes
+and files is unchanged. The switch is listed in `mlr -g` but not in the short
+`--help`. If a script screenscrapes a TTY (rare), flip it back with
+`--pass-terminal-escapes`.
 
 ## Install
 
