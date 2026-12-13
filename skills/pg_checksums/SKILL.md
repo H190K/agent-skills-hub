@@ -2,7 +2,7 @@
 name: pg_checksums
 version: 1.0.0
 author: Hasan Albehadili
-description: "Verify, enable or disable PostgreSQL data-page checksums offline — the shutdown precondition, exit contract, report shapes, filenode scoping and the enable-masks-corruption trap. Use when checking a suspect cluster while the server is down, converting an existing cluster to or from data checksums, or preflighting page integrity before backups. Traps — the cluster must be cleanly stopped (an immediate stop still refuses), enable rewrites checksums over damaged content, disable never scans pages. Measured on 16.16."
+description: "Verify, enable or disable PostgreSQL data-page checksums offline — the shutdown precondition, exit contract, report shapes, filenode scoping and the enable-masks-corruption trap. Use when checking a suspect cluster while the server is down or converting an existing cluster to or from data checksums. Traps — the cluster must be cleanly stopped (an immediate stop still refuses), enable rewrites checksums over damaged content, disable never scans pages. Measured on 16.16."
 ---
 
 # pg_checksums — offline data-checksum verify/enable/disable, measured on 16.16
@@ -269,7 +269,7 @@ PSQL='psql -h '"$W"' -p 5594 -U probe -d postgres'
 $PSQL -qc "create table t as select g, md5(g::text) from generate_series(1,200000) g"
 REL=$($PSQL -tAc "select pg_relation_filepath('t')")
 pg_ctl -D "$W/cB" stop -t 30 >/dev/null 2>&1
-printf '\xff' | dd of="$REL" bs=1 seek=11192 conv=notrunc status=none
+printf '\xff' | dd of="$W/cB/$REL" bs=1 seek=11192 conv=notrunc status=none
 RC=0; pg_checksums -c -D "$W/cB" >"$W/out" 2>"$W/err" || RC=$?
 [ "$RC" = 1 ] || { echo "expected rc 1, got $RC"; exit 1; }
 grep -Fq "checksum verification failed in file" "$W/err"
@@ -298,7 +298,7 @@ $PSQL -qc "create table t2 as select g from generate_series(1,1000) g"
 T1=$($PSQL -tAc "select pg_relation_filepath('t1')")
 T2=$($PSQL -tAc "select pg_relation_filenode('t2')")
 pg_ctl -D "$W/cC" stop -t 30 >/dev/null 2>&1
-printf '\xff' | dd of="$T1" bs=1 seek=11192 conv=notrunc status=none
+printf '\xff' | dd of="$W/cC/$T1" bs=1 seek=11192 conv=notrunc status=none
 RC=0; pg_checksums -c -f "$T2" -D "$W/cC" >"$W/out1" 2>"$W/e1" || RC=$?
 [ "$RC" = 0 ] && grep -Fq "Bad checksums:  0" "$W/out1"
 RC=0; pg_checksums -c -f 999999 -D "$W/cC" >"$W/out2" 2>/dev/null || RC=$?
@@ -326,7 +326,7 @@ PSQL='psql -h '"$W"' -p 5594 -U probe -d postgres'
 $PSQL -qc "create table t as select g, md5(g::text) from generate_series(1,200000) g"
 REL=$($PSQL -tAc "select pg_relation_filepath('t')")
 pg_ctl -D "$W/cD" stop -t 30 >/dev/null 2>&1
-printf '\xff' | dd of="$REL" bs=1 seek=11192 conv=notrunc status=none
+printf '\xff' | dd of="$W/cD/$REL" bs=1 seek=11192 conv=notrunc status=none
 RC=0; pg_checksums -c -D "$W/cD" >/dev/null 2>"$W/e0" || RC=$?
 [ "$RC" = 1 ] || { echo "expected corrupt check rc 1"; exit 1; }
 pg_checksums -d -D "$W/cD" >"$W/o1" 2>/dev/null
@@ -337,7 +337,7 @@ pg_checksums -e -D "$W/cD" >"$W/o2" 2>/dev/null
 grep -Fq "Checksums enabled in cluster" "$W/o2"
 RC=0; pg_checksums -c -D "$W/cD" >"$W/o3" 2>/dev/null || RC=$?
 [ "$RC" = 0 ] && grep -Fq "Bad checksums:  0" "$W/o3"
-printf '\xfc' | dd of="$REL" bs=1 seek=11192 conv=notrunc status=none
+printf '\xfc' | dd of="$W/cD/$REL" bs=1 seek=11192 conv=notrunc status=none
 RC=0; pg_checksums -c -D "$W/cD" >/dev/null 2>/dev/null || RC=$?
 [ "$RC" = 1 ] || { echo "content was supposedly repaired — masking failed"; exit 1; }
 echo "enable masks corruption OK"

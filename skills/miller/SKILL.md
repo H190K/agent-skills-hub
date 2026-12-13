@@ -4,7 +4,7 @@ version: 1.0.2
 author: H190K
 license: MIT
 platforms: [linux, macos, windows]
-description: "Use when converting, filtering, joining, or summarizing column-shaped data - CSV, TSV, JSON, JSONL, DKVP, NIDX, XTAB - from a terminal: miller (mlr) is a typed streaming record processor whose RFC4180 quoting survives commas inside fields, where awk and cut do not, and whose CSV endpoints make it friendlier than jq for tabular output. Covers the inverted join -f flag, schema fail-closed, in-place edits; TTY output caret-escapes C0 controls since 6.24. Measured differentially through v6.24.0, cross-checked on 6.22.0 and 6.11.0."
+description: "Use when converting, filtering, joining, or summarizing column-shaped data - CSV, TSV, JSON, JSONL, DKVP, NIDX, XTAB - from a terminal: miller (mlr) is a typed streaming record processor whose RFC4180 quoting survives commas inside fields, where awk and cut do not, and friendlier than jq for tabular output. Covers the inverted join -f flag, schema fail-closed, in-place edits; TTY output caret-escapes C0 controls since 6.24. Measured differentially through v6.24.0."
 ---
 
 # miller — typed record processing for CSV, TSV, JSON, and friends
