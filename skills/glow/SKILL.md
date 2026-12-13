@@ -1,7 +1,7 @@
 ---
 name: glow
-version: 1.0.0
-description: "Use when previewing, reading or converting markdown in the terminal — files, READMEs, piped stdin, a fetched repo readme, or the folder-notes TUI — and when scripting against glow's output. Includes the piped notty trap (raw markers plus OSC-8 bytes unless -s), the dead tokyonight style, inert --config, the 80-col wrap terminal width cannot change, frontmatter stripping and the TUI keys. Measured live on the official 3.0.0 binary."
+version: 1.1.0
+description: "Use when previewing, reading or converting markdown in the terminal — files, READMEs, piped stdin, a fetched repo readme, or the folder-notes TUI — and when scripting against glow's output. Covers the piped notty trap (raw markers plus OSC-8 bytes unless -s), terminal images and their pipe form, the dead tokyonight style, inert --config, the 80-col wrap width, frontmatter stripping and the TUI keys. Measured on official 3.0.0, differential re-measured on 3.1.0."
 ---
 
 # glow — markdown on the terminal, with measured sharp edges
@@ -9,11 +9,13 @@ description: "Use when previewing, reading or converting markdown in the termina
 glow (charmbracelet/glow, MIT, © Charmbracelet, Inc — single MIT LICENSE in the
 source tarball) renders markdown in the terminal and browses local markdown
 folders with a TUI. Everything below was measured on the **official glow 3.0.0
-release binary** (amd64 .deb, sha256 verified against the release's
+release binary** (amd64 `.deb`, sha256 verified against the release's
 `checksums.txt`; the packaged completions match `glow completion bash`
 byte-for-byte and the packaged man page matches `glow man` except the build
-date). v3.0.0 is a from-scratch rewrite on Bubble Tea 2; the last v2 release
-was 2.1.2.
+date), and re-measured as a differential on the **official 3.1.0 release**
+(amd64 `.deb`, sha256-verified): every pinned behavior reproduced and the delta
+is the image machinery (measured shapes below). v3.0.0 is a from-scratch
+rewrite on Bubble Tea 2; the last v2 release was 2.1.2.
 
 ## Install and verify
 
@@ -128,6 +130,12 @@ preserve frontmatter.
   `Wrote config file to: <path>`; it refuses other extensions with
   `Error: '.json' is not a supported configuration type: use '.yaml' or '.yml'`,
   exit 1.
+- Auto-creation is suppressed the moment the search *finds* a config anywhere:
+  measured with a real `~/.config/glow/glow.yml` on the host, pointing
+  `GLOW_CONFIG_HOME` at a fresh empty directory creates nothing (first match
+  wins — the found file is used). Auto-create needs a fully isolated search:
+  fresh `HOME`, `XDG_CONFIG_HOME` and `GLOW_CONFIG_HOME` all yield the default
+  file in the first search dir.
 - Environment mirrors the flags: `GLOW_STYLE`, `GLOW_WIDTH`, `GLOW_PAGER`,
   `GLOW_TUI`, `GLOW_ALL`, `GLOW_MOUSE`, `GLOW_PRESERVENEWLINES`,
   `GLOW_SHOWLINENUMBERS`. Precedence: flag > env > config file > built-in
@@ -175,6 +183,37 @@ preserve frontmatter.
   a TTY-less host. There is no separate "2" tier: cobra parse errors and glow's
   own errors share exit 1.
 
+## 3.1.0 — terminal images, the measured differential
+
+Re-measured on the official 3.1.0 release (2026-12-13, amd64 `.deb`
+sha256-verified): every pinned claim reproduces — the notty pipe force, the
+80-column wrap and its `-w 0` form, style validation, frontmatter stripping,
+`--config` inertness, the completion/exits contract — and the OSC-8 link bytes
+on a pipe are **byte-identical to 3.0.0**. The measured delta:
+
+- **Two new flags** in `--help` (3.0.0 rejects both with `Error: unknown flag`,
+  exit 1): `--image-max-rows int` — maximum terminal rows an image may occupy,
+  default 20, `0` = no limit; a non-integer fails closed with
+  `Error: invalid argument "bogus" for "--image-max-rows" flag: strconv.ParseInt: parsing "bogus": invalid syntax`,
+  exit 1 — and `--images` (default true), gating graphic rendering.
+- **Images on a notty pipe render as a link line**: `  Image: <label> → <url>`
+  padded to width, with OSC-8 hyperlink escapes (with an `id=` parameter) around
+  both the label and the URL, `→` = U+2192 — measured **identical for a local
+  file path and a remote https URL** (no pixels, no fetch note on the pipe).
+  `--images=false` does *not* remove this pipe line; it only disables graphic
+  rendering.
+- `GLOW_IMAGE_PROTOCOL` (release-noted values `auto`, `kitty`, `sixel`, `none`)
+  is **silently tolerated on the pipe**: a bogus value renders normally at
+  exit 0 — whatever validation exists lives in the graphics path, not the notty
+  pipe.
+- Remote images stay off by default: the **auto-created default config gained a
+  `loadRemoteImages: false` block** (commented: fetching shares your IP with
+  the image host; while disabled, remote images render as their URL with a
+  note). 3.0.0's default has only the five original keys; set
+  `loadRemoteImages: true` to allow http(s) fetches.
+- Big headings (`#` ×3, `##` ×2, `###` ×1.5) are release-noted as Kitty-glyph
+  sizing; no pipe-visible rendering change to the pinned output above.
+
 ## Provenance and divergences
 
 - All behavior above measured on the 3.0.0 release `.deb` (sha256 in the
@@ -185,6 +224,11 @@ preserve frontmatter.
   differs (`could not open a new TTY` vs the newer
   `bubbletea: error opening TTY`) and the TML query/protocol layer changed
   with the rewrite. The `-s tokyonight` rejection exists in both.
+- 3.1.0 differential (2026-12-13): official amd64 `.deb`, sha256 from
+  `checksums.txt`; the verify block below re-passes end-to-end on 3.1.0 (and,
+  with the fixture fixes it now carries, on 3.0.0 too); notty link bytes are
+  byte-identical to 3.0.0; the two image flags and the `loadRemoteImages`
+  config block are the `--help`/default-config deltas measured.
 - Upstream commits after v3.0.0 (checked before publishing) add an unreleased
   text-sizing protocol for headers — expect future 3.x to change document
   view rendering.
@@ -224,7 +268,9 @@ rc=0; "$bin" -s tokyonight "$d/doc.md" >/dev/null 2>&1 || rc=$?
 w80=$("$bin" "$d/doc.md" 2>/dev/null | awk 'BEGIN{m=0}{if(length($0)>m)m=length($0)}END{print m+0}')
 [ "$w80" -eq 78 ] || { echo "FAIL: expected 78-wide padding, got $w80"; exit 1; }
 last=$("$bin" -w 0 "$d/doc.md" 2>/dev/null | grep -v '^$' | tail -1)
-[ "$last" = '  [link](https://example.com) and body line' ] || { echo "FAIL: -w 0 padding: '$last'"; exit 1; }
+[ "$last" = '  body line one' ] || { echo "FAIL: -w 0 fixture: '$last'"; exit 1; }
+padded=$("$bin" -w 0 "$d/doc.md" 2>/dev/null | awk 'BEGIN{m=0}{if(length($0)>m)m=length($0)}END{print m+0}')
+[ "$padded" -le 16 ] || { echo "FAIL: -w 0 must not pad to 78: $padded"; exit 1; }
 # two positional arguments never render
 rc=0; "$bin" "$d/doc.md" "$d/doc.md" >/dev/null 2>&1 && rc=1
 [ "$rc" -eq 0 ] || { echo 'FAIL: two args must error'; exit 1; }
@@ -233,8 +279,8 @@ printf '%s\n' 'width: 20' > "$d/c.yml"
 wc=$("$bin" --config "$d/c.yml" "$d/doc.md" 2>/dev/null | awk 'BEGIN{m=0}{if(length($0)>m)m=length($0)}END{print m+0}')
 [ "$wc" -ge 77 ] || { echo "FAIL: --config leaked into the render: $wc"; exit 1; }
 # a missing config file is auto-created in the first search dir
-rm -rf "$d/conf" && mkdir "$d/conf"
-GLOW_CONFIG_HOME="$d/conf" "$bin" "$d/doc.md" >/dev/null 2>&1
+rm -rf "$d/conf" && mkdir -p "$d/conf" "$d/xdg" "$d/home"
+HOME="$d/home" XDG_CONFIG_HOME="$d/xdg" GLOW_CONFIG_HOME="$d/conf" "$bin" "$d/doc.md" >/dev/null 2>&1
 [ -f "$d/conf/glow.yml" ] || { echo 'FAIL: default config must be auto-created'; exit 1; }
 # unknown completion shells print help with exit 0
 "$bin" completion nothereshell </dev/null >/dev/null 2>&1 || { echo 'FAIL: unknown shell exits 0'; exit 1; }
