@@ -2,7 +2,7 @@
 name: pg_waldump
 version: 1.0.0
 author: Hasan Albehadili
-description: "Decode a PostgreSQL write-ahead log record by record — offline or live: crash timelines, FPI/rmgr accounting, archived segments by LSN. Use when you need to see what a cluster actually wrote. Measured on 16.16: the trailing-zeros pad law (scans past a shutdown checkpoint die rc 1 unless bounded at the checkpoint LSN), --limit <= 0 acts unlimited, structure-only damage detection (mid-record 0xFF decodes silently), strict filter grammars, 22 rmgr names, LSN-to-filename math."
+description: "Decode a PostgreSQL write-ahead log record by record — offline or live: crash timelines, FPI/rmgr accounting, archived segments by LSN. Use when you need to see what a cluster actually wrote. Measured on 16.16: the trailing-zeros pad law (scans past a shutdown checkpoint die rc 1 unless bounded at the checkpoint LSN), --limit <= 0 acts unlimited, block-data checksum catches tail damage but interior bytes slip through, strict filter grammars, 22 rmgr names, LSN-to-filename math."
 ---
 
 # pg_waldump — record-level WAL reader, measured on 16.16
@@ -193,6 +193,10 @@ segment tail, the tail of the final segment on a **cleanly shut down** cluster
   `--limit` values *larger than the records that remain* (a `--limit 30` against
   a 21-record live segment still died hunting for more). Only a satisfied limit
   saves you — an unmet one does not make the reader lenient at the pad.
+- Even an exact-start scan reads on: `--start <record LSN>` decodes the record
+  at that LSN and keeps hunting — without `--limit` an exact-checkpoint-start
+  scan prints the checkpoint then dies at the following pad (measured rc 1 with
+  1 line of stdout); the same command with `--limit 1` stops rc 0.
 - `--end` semantics measured three ways: a record whose LSN equals `--end` is
   **not** decoded (an `--end` at the shutdown checkpoint's start excludes it;
   `--end` at its end included it); a zero-width range (`--start == --end`) is an
@@ -214,13 +218,18 @@ from `pg_controldata`):
 
 ## What damage it does and does not see
 
-Damage detection is **structural**. Measured on single-segment copies with
-bounded scans:
+Damage detection is structural **plus** the per-record resource-manager data
+checksum over block data — and neither is exhaustive. Measured on single-segment
+copies with bounded scans:
 
-- A `0xFF` written 48 bytes into a record's payload decoded **silently**: rc 0,
-  output identical to the pristine copy. pg_waldump validates lengths, links and
-  page structure, not content — it is a reader, not an integrity verifier. Pair
-  with the `pg_checksums` / `pg_amcheck` skills for content-level checks.
+- A `0xFF` written 12 bytes before a record's end hits the checked region and
+  dies: `error in WAL record at <r>: incorrect resource manager data checksum in
+  record at <lsn>`, rc 1. Block-data damage is loud.
+- A `0xFF` written 48 bytes into a plain (no-FPI) 81-byte `UPDATE` record on the
+  lab cluster decoded **silently**: rc 0, output identical to the pristine copy.
+  Interior damage outside the checked regions can still slip through — a clean
+  pg_waldump run is a read, not an integrity verdict. Pair with the
+  `pg_checksums` / `pg_amcheck` skills for content-level checks.
 - A `0xFF` at byte 4 of the segment (page-header `xlp_info`) did **not** fail at
   the damaged byte: records across the damaged page still decoded, and the
   failure surfaced at the **next 8192-byte boundary** as `error in WAL record at
@@ -243,6 +252,7 @@ no exit codes for this tool):
 | directory with no segment-shaped files | 1 | `could not find any WAL file` |
 | no records where scanning starts / zero-width range | 1 | `could not find a valid record after <LSN>` |
 | read forced past a zero pad | 1 | `error in WAL record at R: invalid record length at A: expected at least 24, got 0` |
+| record-tail damage in block data | 1 | `error in WAL record at R: incorrect resource manager data checksum in record at L` |
 | page-header damage | 1 | `... out-of-sequence timeline ID 1 (after 255) ... offset 8192` |
 | missing directory | 1 | `could not open directory "<d>": No such file or directory` |
 | empty positional argument | 1 | `could not read file "": Is a directory` |
@@ -405,12 +415,12 @@ grep -E 'invalid record length at 0/[0-9A-F]+: expected at least 24, got 0' "$W/
 END=$(pg_controldata "$W/c" | awk -F": *" '/Latest checkpoint location/{print $2}')
 pg_waldump -p "$W/c/pg_wal" --start "$START" --end "$END" > "$W/bounded.txt"
 [ "$(wc -l <"$W/bounded.txt")" -gt 0 ]
-[ "$(grep -c CHECKPOINT_SHUTDOWN "$W/bounded.txt")" -eq 0 ]
+[ "$(grep -cF "lsn: $END," "$W/bounded.txt")" -eq 0 ]
 pg_waldump -p "$W/c/pg_wal" --start "$END" --limit 1 | grep -F 'CHECKPOINT_SHUTDOWN'
 echo "recipe 4 ok: unbounded dies rc 1, bounded rc 0, shutdown record isolated"
 ```
 
-### 5. Damage lab: silent payload, loud header
+### 5. Damage lab: loud header, loud block-data tail
 
 ```bash
 set -e
@@ -434,12 +444,13 @@ PAIR=$(printf '%s' "$DLINE" | grep -oE 'len \(rec/tot\):[[:space:]]+[0-9]+/[[:sp
 DTOT=$(printf '%s' "$PAIR" | sed -E 's/.*\/[[:space:]]*//' | tr -d ' ')
 OFF=$(( (16#${FLSN#*/}) & 0xFFFFFF ))
 printf '\xff' | dd of="$S/$SEG" bs=1 seek=$((OFF + DTOT - 12)) conv=notrunc status=none
-pg_waldump -p "$S" --start "$START" --end "$CP" > "$W/damaged.txt"
-[ "$(wc -l <"$W/damaged.txt")" -eq "$N" ]
+RC=0; pg_waldump -p "$S" --start "$START" --end "$CP" >/dev/null 2>"$W/dmg.err" || RC=$?
+[ "$RC" -eq 1 ]
+grep -E 'incorrect resource manager data checksum in record at 0/[0-9A-F]+' "$W/dmg.err"
 S2="$W/hdrdir"; mkdir -p "$S2"; cp "$W/c/pg_wal/$SEG" "$S2/"
 printf '\xff' | dd of="$S2/$SEG" bs=1 seek=4 conv=notrunc status=none
 RC=0; pg_waldump -p "$S2" --start "$START" --end "$CP" >/dev/null 2>"$W/hdr.err" || RC=$?
 [ "$RC" -eq 1 ]
 grep -E 'out-of-sequence timeline ID [0-9]+ \(after [0-9]+\) in WAL segment [0-9A-F]+, LSN 0/[0-9A-F]+, offset 8192' "$W/hdr.err"
-echo "recipe 5 ok: payload damage invisible ($N/$N records), header damage rc 1 at offset 8192"
+echo "recipe 5 ok: record-tail damage rc 1 rmgr-data-checksum, header damage rc 1 at offset 8192"
 ```
