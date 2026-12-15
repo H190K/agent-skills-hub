@@ -424,9 +424,12 @@ CP=$(pg_controldata "$W/c" | awk -F": *" '/Latest checkpoint location/{print $2}
 S="$W/segdir"; mkdir -p "$S"; cp "$W/c/pg_wal/$SEG" "$S/"
 pg_waldump -p "$S" --start "$START" --end "$CP" > "$W/pristine.txt"
 N=$(wc -l <"$W/pristine.txt"); [ "$N" -gt 0 ]
-FLSN=$(head -1 "$W/pristine.txt" | grep -oE 'lsn: [0-9A-F]+/[0-9A-F]+' | awk '{print $2}')
+DLINE=$(grep -m1 'desc: INSERT' "$W/pristine.txt")
+FLSN=$(printf '%s' "$DLINE" | grep -oE 'lsn: [0-9A-F]+/[0-9A-F]+' | awk '{print $2}')
+PAIR=$(printf '%s' "$DLINE" | grep -oE 'len \(rec/tot\):[[:space:]]+[0-9]+/[[:space:]]+[0-9]+')
+DTOT=$(printf '%s' "$PAIR" | sed -E 's/.*\/[[:space:]]*//' | tr -d ' ')
 OFF=$(( (16#${FLSN#*/}) & 0xFFFFFF ))
-printf '\xff' | dd of="$S/$SEG" bs=1 seek=$((OFF + 0x30)) conv=notrunc status=none
+printf '\xff' | dd of="$S/$SEG" bs=1 seek=$((OFF + DTOT - 12)) conv=notrunc status=none
 pg_waldump -p "$S" --start "$START" --end "$CP" > "$W/damaged.txt"
 [ "$(wc -l <"$W/damaged.txt")" -eq "$N" ]
 S2="$W/hdrdir"; mkdir -p "$S2"; cp "$W/c/pg_wal/$SEG" "$S2/"
