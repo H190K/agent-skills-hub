@@ -2,7 +2,7 @@
 name: pg_waldump
 version: 1.0.0
 author: Hasan Albehadili
-description: "Decode a PostgreSQL write-ahead log record by record — offline or against a live cluster: crash timelines, FPI and rmgr accounting, archived-segment reads by LSN. Use when you need to see what a cluster actually wrote. Measured on 16.16: the trailing-zeros pad law (scans past a shutdown checkpoint die rc 1 unless bounded at the checkpoint LSN), --limit <= 0 acts unlimited, damage detection is structure-only (mid-record 0xFF decodes silently), strict filter grammars, 22 rmgr names, LSN-to-filename math."
+description: "Decode a PostgreSQL write-ahead log record by record — offline or live: crash timelines, FPI/rmgr accounting, archived segments by LSN. Use when you need to see what a cluster actually wrote. Measured on 16.16: the trailing-zeros pad law (scans past a shutdown checkpoint die rc 1 unless bounded at the checkpoint LSN), --limit <= 0 acts unlimited, structure-only damage detection (mid-record 0xFF decodes silently), strict filter grammars, 22 rmgr names, LSN-to-filename math."
 ---
 
 # pg_waldump — record-level WAL reader, measured on 16.16
