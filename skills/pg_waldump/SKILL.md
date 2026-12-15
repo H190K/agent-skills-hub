@@ -357,7 +357,7 @@ pg_ctl -D "$W/c" -l "$W/log" -o "-p 5614 -k $SOCK" -w start >/dev/null 2>&1
 P(){ psql -qAt -h "$SOCK" -p 5614 -U probe -d postgres "$@"; }
 P -c "CREATE TABLE t(i int, s text)" >/dev/null
 P -c "INSERT INTO t VALUES (1,'a'),(2,'b')" >/dev/null
-XID=$(P -c "BEGIN; INSERT INTO t VALUES (3,'xid-hunt'); SELECT txid_current(); COMMIT;" | sed -n 2p)
+XID=$(P -c "BEGIN; INSERT INTO t VALUES (3,'xid-hunt'); SELECT txid_current(); COMMIT;" | tail -1)
 RFN=$(P -c "SELECT pg_relation_filepath('t')")
 pg_ctl -D "$W/c" -m fast -w stop >/dev/null 2>&1
 SEG=$(ls "$W/c/pg_wal" | grep -E '^[0-9A-F]{24}$' | sort | head -1)
