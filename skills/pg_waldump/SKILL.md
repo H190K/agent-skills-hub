@@ -37,6 +37,10 @@ export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
 pg_waldump --version
 ```
 
+The 16 manual page for this tool lives at `postgresql.org/docs/16/pgwaldump.html`
+— no `app-` prefix, unlike the surrounding server applications (the `app-`
+variant 404s, measured).
+
 ## Two invocation modes — and a start is never optional
 
 `pg_waldump [OPTION]... [STARTSEG [ENDSEG]]`. With a `-p` directory there are
