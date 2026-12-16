@@ -2,7 +2,7 @@
 name: pg_ctl
 version: 1.0.0
 author: Hasan Albehadili
-description: "Drive a PostgreSQL server from the shell with pg_ctl plus the pg_isready probe — start/initdb, the shutdown-mode ladder (smart/fast/immediate), restart, reload, promote, logrotate. Measured on 16.16: the full exit-code contract (status 3 via LSB, 4 only for status on a bad data directory), status is exclusively pidfile-mediated and a forged or clobbered pidfile makes it lie on a live server, start warns on any pre-existing pidfile, a start without -l captures the server's whole-lifetime output in the launcher's stdout, and promote semantics. Use when starting/stopping clusters from scripts or when a status or stop result does not match reality."
+description: "Start, stop, restart or promote a PostgreSQL server from the shell with pg_ctl, plus the pg_isready probe. Measured on 16.16: the exit-code contract (status 3 LSB, 4 status-only), status is pidfile-mediated and lies on a forged or clobbered pidfile, start warns on any existing pidfile, a no-l start captures the server's whole-lifetime stdout, promote needs a real standby, and pg_isready's four codes. Use when scripting cluster control or when a status, stop or isready result does not match reality."
 ---
 
 # pg_ctl — the cluster driver, measured on 16.16
