@@ -370,17 +370,21 @@ Run with `bash <file>`.
 ```bash
 set -e
 T="$(pwd)/pgctl-recipe1"; rm -rf "$T"; mkdir -p "$T/sock"
-PGROOT="${PGROOT:-/usr/lib/postgresql/16/bin}"; PGROOT="${PGROOT%/bin}"
-BIN="$PGROOT/bin"; export LD_LIBRARY_PATH="$PGROOT/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
-export PATH="$BIN:$PATH"
-"$BIN/initdb" -D "$T/data" -A trust -U probe >/dev/null 2>&1
-"$BIN/pg_ctl" -D "$T/data" -l "$T/server.log" start \
+if ! command -v pg_ctl >/dev/null 2>&1; then
+  cd "$T" && mkdir -p pgroot && apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
+initdb -D "$T/data" -A trust -U probe >/dev/null 2>&1
+pg_ctl -D "$T/data" -l "$T/server.log" start \
   -o "-p 5617 -k $T/sock -c listen_addresses=''" >/dev/null
-test "$("$BIN/pg_ctl" -D "$T/data" status >/dev/null 2>&1; echo $?)" = "0"
-"$BIN/pg_isready" -q -h "$T/sock" -p 5617
-test "$("$BIN/pg_ctl" -D "$T/data" stop >/dev/null 2>&1; echo $?)" = "0"
-test "$("$BIN/pg_ctl" -D "$T/data" status >/dev/null 2>&1; echo $?)" = "3"
-test "$("$BIN/pg_isready" -h "$T/sock" -p 5617 >/dev/null 2>&1; echo $?)" = "2"
+test "$(pg_ctl -D "$T/data" status >/dev/null 2>&1; echo $?)" = "0"
+pg_isready -q -h "$T/sock" -p 5617
+test "$(pg_ctl -D "$T/data" stop >/dev/null 2>&1; echo $?)" = "0"
+test "$(pg_ctl -D "$T/data" status >/dev/null 2>&1; echo $?)" = "3"
+test "$(pg_isready -h "$T/sock" -p 5617 >/dev/null 2>&1; echo $?)" = "2"
 echo OK1
 ```
 
@@ -389,22 +393,30 @@ echo OK1
 ```bash
 set -e
 T="$(pwd)/pgctl-recipe2"; rm -rf "$T"; mkdir -p "$T/sock"
-PGROOT="${PGROOT:-/usr/lib/postgresql/16/bin}"; PGROOT="${PGROOT%/bin}"
-BIN="$PGROOT/bin"; export LD_LIBRARY_PATH="$PGROOT/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
-export PATH="$BIN:$PATH"
+if ! command -v pg_ctl >/dev/null 2>&1; then
+  cd "$T" && mkdir -p pgroot && apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
 OPTS="-p 5618 -k $T/sock -c listen_addresses=''"
-"$BIN/initdb" -D "$T/data" -A trust -U probe >/dev/null 2>&1
-"$BIN/pg_ctl" -D "$T/data" -l "$T/server.log" start -o "$OPTS" >/dev/null
+initdb -D "$T/data" -A trust -U probe >/dev/null 2>&1
+pg_ctl -D "$T/data" -l "$T/server.log" start -o "$OPTS" >/dev/null
 # immediate stop: rc 0, control state still reads in production
-"$BIN/pg_ctl" -D "$T/data" stop -m immediate >/dev/null
-"$BIN/pg_controldata" "$T/data" | grep 'Database cluster state:[[:space:]]*in production' >/dev/null
+pg_ctl -D "$T/data" stop -m immediate >/dev/null
+pg_controldata "$T/data" | grep 'Database cluster state:[[:space:]]*in production' >/dev/null
 # next start recovers
-"$BIN/pg_ctl" -D "$T/data" -l "$T/server.log" start -o "$OPTS" >/dev/null
+pg_ctl -D "$T/data" -l "$T/server.log" start -o "$OPTS" >/dev/null
 grep -q 'database system was interrupted' "$T/server.log"
 grep -Eq 'redo is not required|redo starts at' "$T/server.log"
 # -W stop returns before the stop completes
-"$BIN/pg_ctl" -D "$T/data" stop -W -m fast | grep -q 'server shutting down'
-test "$("$BIN/pg_ctl" -D "$T/data" stop >/dev/null 2>&1; echo $?)" = "0"
+pg_ctl -D "$T/data" stop -W -m fast | grep -q 'server shutting down'
+for i in $(seq 1 30); do
+  test "$(pg_isready -h "$T/sock" -p 5618 >/dev/null 2>&1; echo $?)" = "2" && break
+  sleep 0.5
+done
+test "$(pg_ctl -D "$T/data" status >/dev/null 2>&1; echo $?)" = "3"
 echo OK2
 ```
 
@@ -413,25 +425,29 @@ echo OK2
 ```bash
 set -e
 T="$(pwd)/pgctl-recipe3"; rm -rf "$T" "$T/pri" "$T/std"; mkdir -p "$T/sock"
-PGROOT="${PGROOT:-/usr/lib/postgresql/16/bin}"; PGROOT="${PGROOT%/bin}"
-BIN="$PGROOT/bin"; export LD_LIBRARY_PATH="$PGROOT/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
-export PATH="$BIN:$PATH"
-"$BIN/initdb" -D "$T/pri" -A trust -U probe >/dev/null 2>&1
-"$BIN/pg_ctl" -D "$T/pri" -l "$T/pri.log" start -o "-p 5619 -k $T/sock -c listen_addresses=''" >/dev/null
-"$BIN/psql" -qAt -h "$T/sock" -p 5619 -U probe -d postgres -c 'ALTER ROLE probe REPLICATION;' >/dev/null
-"$BIN/pg_basebackup" -h "$T/sock" -p 5619 -U probe -D "$T/std" -X stream -R >/dev/null 2>&1
+if ! command -v pg_ctl >/dev/null 2>&1; then
+  cd "$T" && mkdir -p pgroot && apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
+initdb -D "$T/pri" -A trust -U probe >/dev/null 2>&1
+pg_ctl -D "$T/pri" -l "$T/pri.log" start -o "-p 5619 -k $T/sock -c listen_addresses=''" >/dev/null
+psql -qAt -h "$T/sock" -p 5619 -U probe -d postgres -c 'ALTER ROLE probe REPLICATION;' >/dev/null
+pg_basebackup -h "$T/sock" -p 5619 -U probe -D "$T/std" -X stream -R >/dev/null 2>&1
 test -f "$T/std/standby.signal"
 grep -q primary_conninfo "$T/std/postgresql.auto.conf"
-"$BIN/pg_ctl" -D "$T/std" -l "$T/std.log" start -o "-p 5620 -k $T/sock -c listen_addresses=''" >/dev/null
+pg_ctl -D "$T/std" -l "$T/std.log" start -o "-p 5620 -k $T/sock -c listen_addresses=''" >/dev/null
 sleep 2
-test "$("$BIN/psql" -qAt -h "$T/sock" -p 5620 -U probe -d postgres -c 'SELECT pg_is_in_recovery();')" = "t"
-"$BIN/pg_isready" -q -h "$T/sock" -p 5620
-"$BIN/pg_ctl" -D "$T/std" promote | grep -q 'server promoted'
-test "$("$BIN/psql" -qAt -h "$T/sock" -p 5620 -U probe -d postgres -c 'SELECT pg_is_in_recovery();')" = "f"
-TL="$("$BIN/psql" -qAt -h "$T/sock" -p 5620 -U probe -d postgres -c 'SELECT timeline_id FROM pg_control_checkpoint();')"
+test "$(psql -qAt -h "$T/sock" -p 5620 -U probe -d postgres -c 'SELECT pg_is_in_recovery();')" = "t"
+pg_isready -q -h "$T/sock" -p 5620
+pg_ctl -D "$T/std" promote | grep -q 'server promoted'
+test "$(psql -qAt -h "$T/sock" -p 5620 -U probe -d postgres -c 'SELECT pg_is_in_recovery();')" = "f"
+TL="$(psql -qAt -h "$T/sock" -p 5620 -U probe -d postgres -c 'SELECT timeline_id FROM pg_control_checkpoint();')"
 test "$TL" -ge 2
-RC="$("$BIN/pg_ctl" -D "$T/std" promote >/dev/null 2>&1; echo $?)"; test "$RC" = "1"
-"$BIN/pg_ctl" -D "$T/std" stop >/dev/null; "$BIN/pg_ctl" -D "$T/pri" stop >/dev/null
+RC="$(pg_ctl -D "$T/std" promote >/dev/null 2>&1; echo $?)"; test "$RC" = "1"
+pg_ctl -D "$T/std" stop >/dev/null; pg_ctl -D "$T/pri" stop >/dev/null
 echo OK3
 ```
 
@@ -440,17 +456,21 @@ echo OK3
 ```bash
 set -e
 T="$(pwd)/pgctl-recipe4"; rm -rf "$T"; mkdir -p "$T/sock"
-PGROOT="${PGROOT:-/usr/lib/postgresql/16/bin}"; PGROOT="${PGROOT%/bin}"
-BIN="$PGROOT/bin"; export LD_LIBRARY_PATH="$PGROOT/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
-export PATH="$BIN:$PATH"
-"$BIN/initdb" -D "$T/data" -A trust -U probe >/dev/null 2>&1
-"$BIN/pg_ctl" -D "$T/data" -l "$T/server.log" start -o "-p 5621 -k $T/sock -c listen_addresses=''" >/dev/null
-IR() { "$BIN/pg_isready" "$@" >/dev/null 2>&1; echo $?; }
+if ! command -v pg_ctl >/dev/null 2>&1; then
+  cd "$T" && mkdir -p pgroot && apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
+initdb -D "$T/data" -A trust -U probe >/dev/null 2>&1
+pg_ctl -D "$T/data" -l "$T/server.log" start -o "-p 5621 -k $T/sock -c listen_addresses=''" >/dev/null
+IR() { pg_isready "$@" >/dev/null 2>&1; echo $?; }
 test "$(IR -h "$T/sock" -p 5621)" = "0"
 test "$(IR -h "$T/sock" -p 5621 -d db_that_does_not_exist)" = "0"
 test "$(IR --definitely-bogus-flag)" = "3"
 test "$(IR -h "$T/nowhere" -p 5621)" = "2"
-"$BIN/pg_ctl" -D "$T/data" stop >/dev/null
+pg_ctl -D "$T/data" stop >/dev/null
 test "$(IR -h "$T/sock" -p 5621)" = "2"
 echo OK4
 ```
@@ -460,12 +480,16 @@ echo OK4
 ```bash
 set -e
 T="$(pwd)/pgctl-recipe5"; rm -rf "$T"; mkdir -p "$T/sock"
-PGROOT="${PGROOT:-/usr/lib/postgresql/16/bin}"; PGROOT="${PGROOT%/bin}"
-BIN="$PGROOT/bin"; export LD_LIBRARY_PATH="$PGROOT/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
-export PATH="$BIN:$PATH"
-"$BIN/initdb" -D "$T/data" -A trust -U probe >/dev/null 2>&1
-"$BIN/pg_ctl" -D "$T/data" -l "$T/server.log" start -o "-p 5622 -k $T/sock -c listen_addresses=''" >/dev/null
-ST() { "$BIN/pg_ctl" -D "$T/data" status "$@" >/dev/null 2>&1; echo $?; }
+if ! command -v pg_ctl >/dev/null 2>&1; then
+  cd "$T" && mkdir -p pgroot && apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
+initdb -D "$T/data" -A trust -U probe >/dev/null 2>&1
+pg_ctl -D "$T/data" -l "$T/server.log" start -o "-p 5622 -k $T/sock -c listen_addresses=''" >/dev/null
+ST() { pg_ctl -D "$T/data" status "$@" >/dev/null 2>&1; echo $?; }
 # empty pidfile on a LIVE server: parse failure, rc 1
 cp "$T/data/postmaster.pid" "$T/pid.bak"; : > "$T/data/postmaster.pid"
 test "$(ST)" = "1"
@@ -476,10 +500,11 @@ test "$(ST)" = "1"
 printf '999999\n' > "$T/data/postmaster.pid"
 test "$(ST)" = "3"
 # honest status restored by the real pid; kill never consults the pidfile
-REAL="$(ps -eo pid=,cmd= | grep "postgres -D $T/data -p 5622" | head -1 | awk '{print $1}')"
 cp "$T/pid.bak" "$T/data/postmaster.pid"
 test "$(ST)" = "0"
-"$BIN/pg_ctl" kill TERM "$REAL"
+REAL="$(ps -eo pid=,cmd= | grep "postgres -D $T/data -p 5622" | head -1 | awk '{print $1}')"
+test -n "$REAL"
+pg_ctl kill TERM "$REAL"
 sleep 2
 test "$(ST)" = "3"
 echo OK5
@@ -490,19 +515,24 @@ echo OK5
 ```bash
 set -e
 T="$(pwd)/pgctl-recipe6"; rm -rf "$T"; mkdir -p "$T/sock"
-PGROOT="${PGROOT:-/usr/lib/postgresql/16/bin}"; PGROOT="${PGROOT%/bin}"
-BIN="$PGROOT/bin"; export LD_LIBRARY_PATH="$PGROOT/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
-export PATH="$BIN:$PATH"
-"$BIN/initdb" -D "$T/data" -A trust -U probe >/dev/null 2>&1
-"$BIN/pg_ctl" -D "$T/data" -l "$T/server.log" start -o "-p 5623 -k $T/sock -c listen_addresses=''" >/dev/null
-"$BIN/pg_ctl" -D "$T/data" stop >/dev/null
-# pretend the server is running by planting a live pid from the harness itself
-HOG="$(ps -eo pid=,cmd= | grep 'pg_ctl-recipe6' | head -1 | awk '{print $1}')"
-test -n "$HOG" || HOG="$$"
+if ! command -v pg_ctl >/dev/null 2>&1; then
+  cd "$T" && mkdir -p pgroot && apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
+initdb -D "$T/data" -A trust -U probe >/dev/null 2>&1
+pg_ctl -D "$T/data" -l "$T/server.log" start -o "-p 5623 -k $T/sock -c listen_addresses=''" >/dev/null
+pg_ctl -D "$T/data" stop >/dev/null
+# pretend the server is running: plant the pid of a live unrelated same-user process
+sleep 300 &
+HOG=$!
 echo "$HOG" > "$T/data/postmaster.pid"
-"$BIN/pg_ctl" -D "$T/data" status > "$T/bogus.out" 2>&1 && echo 'rc0 false positive'
+pg_ctl -D "$T/data" status > "$T/bogus.out" 2>&1 && echo 'rc0 false positive'
 grep -q "server is running (PID: $HOG)" "$T/bogus.out"
 grep -q 'postgres "-D"' "$T/bogus.out"   # stale postmaster.opts echoed
+kill "$HOG" 2>/dev/null || true
 rm -f "$T/data/postmaster.pid"
 echo OK6
 ```
