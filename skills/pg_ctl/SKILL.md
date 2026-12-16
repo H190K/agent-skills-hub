@@ -2,7 +2,7 @@
 name: pg_ctl
 version: 1.0.0
 author: Hasan Albehadili
-description: "Start, stop, restart or promote a PostgreSQL server from the shell with pg_ctl, plus the pg_isready probe. Measured on 16.16: the exit-code contract (status 3 LSB, 4 status-only), status is pidfile-mediated and lies on a forged or clobbered pidfile, start warns on any existing pidfile, a no-l start captures the server's whole-lifetime stdout, promote needs a real standby, and pg_isready's four codes. Use when scripting cluster control or when a status, stop or isready result does not match reality."
+description: "Start, stop, restart or promote a PostgreSQL server from the shell with pg_ctl, plus the pg_isready probe. Measured on 16.16: exit codes (status 3 LSB, 4 status-only), status is pidfile-mediated and lies on a forged or clobbered pidfile, start warns on any existing pidfile, a no-l start captures the server's whole-lifetime stdout, promote needs a real standby, pg_isready's four codes. Use when scripting cluster control or when a status, stop or isready result disagrees with reality."
 ---
 
 # pg_ctl — the cluster driver, measured on 16.16
@@ -14,7 +14,8 @@ data-directory lock file) and `postmaster.opts` (the server options of the
 last start) — and its verdicts are only as good as those files. `pg_isready`
 is the companion process-liveness probe: it connects enough to know whether
 the server is accepting connections, rejecting them (recovery or shutdown),
-or not there at all, and it never needs a password or a database to exist.
+or not there at all, and it needs no credentials and no existing database to
+answer.
 
 Everything below was measured live on PostgreSQL 16.16 (Ubuntu noble,
 `postgresql-16 16.16-0ubuntu0.24.04.1`) against scratch trust-auth clusters
