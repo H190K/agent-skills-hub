@@ -452,7 +452,7 @@ test "$V1" = "md5"
 pg_ctl -D "$T/md5" stop >/dev/null
 # 'password' hba method, untouched GUC: SCRAM verifier still stored
 initdb -D "$T/pw" -A password --pwfile="$T/pwfile" -U probe -N >/dev/null 2>&1
-P1=$(grep -v '^#' "$T/pw/pg_hba.conf" | grep 'local' | awk '{print $NF}')
+P1=$(grep -v '^#' "$T/pw/pg_hba.conf" | grep 'local[[:space:]]\+all[[:space:]]\+all' | awk '{print $NF}')
 test "$P1" = "password"
 pg_ctl -D "$T/pw" -l "$T/p.log" start -o "-p 5626 -k $T/sock -c listen_addresses=''" >/dev/null
 V2=$(PGPASSWORD=correctpw psql -At -h "$T/sock" -p 5626 -U probe -d postgres </dev/null \
