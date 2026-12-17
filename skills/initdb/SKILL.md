@@ -326,16 +326,17 @@ keeps the wreckage after a failed run, not a preview.
 
 In the 16.16 build, `-N` produces **no warning line at all** ("disabling
 sync for data directory" is not in this build's output — do not copy later
-docs onto 16). The skip notice lands on **stderr**, unprefixed, where it
-reads like stdout tail text:
+docs onto 16). The skip notice lands on **stdout**, unprefixed, right
+before the Success block, where it reads like ordinary output tail:
 
 ```
 Sync to disk skipped.
 The data directory might become corrupt if the operating system crashes.
 ```
 
-If your harness captures "initdb stdout" and greps for these lines, it will
-see nothing; capture stderr too.
+If your harness greps stderr for these lines, it will see nothing; they are
+on stdout. Nothing about `-N` warns on stderr in this build (measured:
+empty stderr with the notices on stdout).
 
 ## Recipes
 
@@ -414,8 +415,8 @@ grep -q 'must specify a password for the superuser' "$T/r1.err"
 test ! -e "$T/x"      # the refusal leaves no directory behind (measured)
 HBA() { grep -v '^#' "$T/data/pg_hba.conf" | grep -v '^[[:space:]]*$'; }
 initdb -D "$T/data" -A scram-sha-256 --pwfile="$T/pwfile" -U probe -N >/dev/null 2>&1
-HBA | grep -q 'local[[:space:]]\\+all[[:space:]]\\+all[[:space:]]\\+scram-sha-256'
-HBA | grep -q '127.0.0.1/32[[:space:]]\\+scram-sha-256'
+HBA | grep -q 'local[[:space:]]\+all[[:space:]]\+all[[:space:]]\+scram-sha-256'
+HBA | grep -q '127.0.0.1/32[[:space:]]\+scram-sha-256'
 pg_ctl -D "$T/data" -l "$T/s.log" start -o "-p 5624 -k $T/sock -c listen_addresses=''" >/dev/null
 PGPASSWORD=correctpw psql -At -h "$T/sock" -p 5624 -U probe -d postgres </dev/null -c "SELECT 'connected-first-line'"
 RC=$(PGPASSWORD=wrongpw-never-read psql -At -h "$T/sock" -p 5624 -U probe -d postgres </dev/null -c "SELECT 1" > "$T/fail.out" 2> "$T/fail.err"; echo $?)
@@ -446,7 +447,7 @@ initdb -D "$T/md5" -A md5 --pwfile="$T/pwfile" -U probe -N >/dev/null 2>&1
 grep -q '^password_encryption = md5' "$T/md5/postgresql.conf"
 pg_ctl -D "$T/md5" -l "$T/m.log" start -o "-p 5625 -k $T/sock -c listen_addresses=''" >/dev/null
 V1=$(PGPASSWORD=correctpw psql -At -h "$T/sock" -p 5625 -U probe -d postgres </dev/null \
-     -c "SELECT substr(rolpassword,1,4) FROM pg_authid WHERE rolname='probe'")
+     -c "SELECT substr(rolpassword,1,3) FROM pg_authid WHERE rolname='probe'")
 test "$V1" = "md5"
 pg_ctl -D "$T/md5" stop >/dev/null
 # 'password' hba method, untouched GUC: SCRAM verifier still stored
@@ -477,8 +478,8 @@ fi
 initdb -D "$T/apeer" -A peer -U probe -N >/dev/null 2>&1
 initdb -D "$T/aident" -A ident -U probe -N >/dev/null 2>&1
 cmp "$T/apeer/pg_hba.conf" "$T/aident/pg_hba.conf"
-grep -q 'local[[:space:]]\\+all[[:space:]]\\+all[[:space:]]\\+peer' <(grep -v '^#' "$T/apeer/pg_hba.conf")
-grep -q '127.0.0.1/32[[:space:]]\\+ident' <(grep -v '^#' "$T/apeer/pg_hba.conf")
+grep -q 'local[[:space:]]\+all[[:space:]]\+all[[:space:]]\+peer' <(grep -v '^#' "$T/apeer/pg_hba.conf")
+grep -q '127.0.0.1/32[[:space:]]\+ident' <(grep -v '^#' "$T/apeer/pg_hba.conf")
 # host-only scram needs no pwfile: rc 0, superuser has NO password
 initdb -D "$T/split" --auth-local trust --auth-host scram-sha-256 -U probe -N >/dev/null 2>&1
 pg_ctl -D "$T/split" -l "$T/s1.log" start -o "-p 5627 -k $T/sock -c listen_addresses=''" >/dev/null
@@ -536,10 +537,11 @@ test "$(grep -c 'could not stat' "$T/s2.err")" = "0"
 # -s discovery: rc 0, nothing created, settings on stderr
 initdb -D "$T/showt" -s > "$T/s3.out" 2> "$T/s3.err"
 grep -q '^VERSION=' "$T/s3.err"; test ! -e "$T/showt"
-# -N notice lands on stderr (no plain-stdout copy)
+# -N notice: unprefixed, lands on stdout right before the Success block
 initdb -D "$T/nosync" -A trust -U probe -N > "$T/n.out" 2> "$T/n.err"
-grep -q 'Sync to disk skipped' "$T/n.err"
-grep -q 'might become corrupt' "$T/n.err"
+test ! -s "$T/n.err"
+grep -q 'Sync to disk skipped' "$T/n.out"
+grep -q 'might become corrupt' "$T/n.out"
 # --no-instructions suppresses the Success block
 initdb -D "$T/noins" -A trust -U probe -N --no-instructions > "$T/ni.out" 2>/dev/null
 test "$(grep -c 'Success' "$T/ni.out")" = "0"
