@@ -4,7 +4,7 @@ Drop-in **agent skills** for Claude Code, OpenAI Codex, and OpenCode. One source
 folder per skill, in the `SKILL.md` format all three agents already read.
 
 - **Pure markdown.** No scripts, no build step, no dependencies. Clone it and read it.
-- **93 skills**, each self-contained and framework-neutral
+- **94 skills**, each self-contained and framework-neutral
 - **MIT licensed**, upstream authors credited per skill
 - **Kept current** — reviewed and revised regularly; see [How this stays current](#how-this-stays-current)
 
@@ -47,6 +47,7 @@ folder per skill, in the `SKILL.md` format all three agents already read.
 | [`huggingface-hub`](skills/huggingface-hub/SKILL.md) | Drive the Hugging Face Hub CLI (`hf`): downloads with cache/dry-run/local-dir semantics, metadata reads, parquet and SQL dataset queries, resumable uploads, token and cache hygiene, plus the 2.6.0 differential (`hf skills` subfamily + per-command hint, `upload` REPO_ID-first order, traceback-shaped local-path failures). | `1.1.0` |
 | [`humanizer`](skills/humanizer/SKILL.md) | Strip AI writing tells from prose without changing what it says. | `1.0.0` |
 | [`hyperfine`](skills/hyperfine/SKILL.md) | Benchmark commands from the terminal — mean ± σ, comparisons measured against the first command, parameter sweeps and grids, peak RSS and CPU-time rows, JSON schema v2 with per-run measurements; the 2.x default is shell-less execution, so shell syntax needs `-S`. Measured live on hyperfine 2.0.0. | `1.0.0` |
+| [`initdb`](skills/initdb/SKILL.md) | Create the PostgreSQL data directory with measured judgment — the trust default that warns about local lines while making loopback trust too, the `-A` peer/ident mirror (byte-identical hba from either spelling), the `--pwfile` first-line law, md5's `password_encryption` coercion with SCRAM-verifier surprises, the both-sides password gate that lets a host-only scram cluster exist with no superuser password, `-S` sync-only's rc-0 success on empty junk directories, and `-s` as the real dry run. Measured live on initdb 16.16. | `1.0.0` |
 | [`jaq`](skills/jaq/SKILL.md) | jq clone in Rust — same filter language with exact big-integer math, in-place editing, a REPL and a `--from/--to` format system (YAML, TOML, XML, CSV/TSV, CBOR); the jq-contract divergences that bite: XJON `NaN`/`Infinity` output `--to json` does not sanitize, per-file `-s`, streaming `fromjson` that returns junk-tolerant successes and prints partial stdout before rc 5, Rust-regex dialect (no look-around, `s` means dotall). Measured live on jaq 3.1.2 with a jaq 2.3.0 version wall. | `1.0.0` |
 | [`jc`](skills/jc/SKILL.md) | Turn command output and file formats into typed JSON — magic syntax (`jc -p ls`) vs standard pipes, the `2:4`/`-2:` line slices that pre-cut headers, typed vs `-r` raw values, the best-effort coercion pitfall (junk rows become nulls at rc 0 — validate shape, don't trust the exit code), the 0/1/100 exit taxonomy, `-M` per-record `_jc_meta`, `--csv-s` NDJSON streaming vs `-s` slurp, and 256-parser machine-readable metadata via `jc -a`. Measured live on jc 1.26.3. | `1.0.0` |
 | [`jq`](skills/jq/SKILL.md) | Query and reshape JSON on the command line — stream model, the `//` alternative, exit codes, argument passing, conversion filters; measured live on jq 1.8.2. | `1.0.0` |
