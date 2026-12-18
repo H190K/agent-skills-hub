@@ -240,6 +240,7 @@ printf 'demo-body-0123456789\n' > "$T/doc/f.txt"
 cd "$T" || exit 1
 python3 -m http.server "$P" --bind 127.0.0.1 --directory "$T/doc" >/dev/null 2>&1 &
 SRV=$!
+trap 'kill "$SRV" 2>/dev/null' EXIT
 sleep 0.6
 U="http://127.0.0.1:$P/f.txt"
 wget "$U" >/dev/null 2>&1; r1=$?
@@ -261,6 +262,7 @@ T="$(mktemp -d /tmp/wget_demo2.XXXXXX)"; P="${WGET_PORT:-8124}"
 mkdir -m 755 "$T/doc"; printf 'demo body\n' > "$T/doc/f.txt"
 python3 -m http.server "$P" --bind 127.0.0.1 --directory "$T/doc" >/dev/null 2>&1 &
 SRV=$!
+trap 'kill "$SRV" 2>/dev/null' EXIT
 sleep 0.6
 D="$(mktemp -d /tmp/wget_demo2b.XXXXXX)"; cd "$D" || exit 1
 wget "http://127.0.0.1:$P/definitely-missing" >/dev/null 2>&1; echo "404 rc=$? (want 8)"
@@ -299,6 +301,7 @@ socketserver.ThreadingTCPServer(('127.0.0.1', PORT), H).serve_forever()
 PY
 python3 "$T/srv.py" "$T/doc" "$P" >/dev/null 2>&1 &
 SRV=$!
+trap 'kill "$SRV" 2>/dev/null' EXIT
 sleep 0.6
 cd "$T" || exit 1
 wget "http://127.0.0.1:$P/301a" 2>redir.log; echo "redirect rc=$? (want 0)"
@@ -318,6 +321,7 @@ mkdir -m 755 "$T/doc"; printf 'demo-body-0123456789\n' > "$T/doc/f.txt"
 touch -d '2026-12-01 09:00:00' "$T/doc/f.txt"
 python3 -m http.server "$P" --bind 127.0.0.1 --directory "$T/doc" >/dev/null 2>&1 &
 SRV=$!
+trap 'kill "$SRV" 2>/dev/null' EXIT
 sleep 0.6
 mkdir -p "$T/lib"; cd "$T/lib" || exit 1
 U="http://127.0.0.1:$P/f.txt"
@@ -343,6 +347,7 @@ printf 'open content\n' > "$T/doc/open.txt"
 printf 'User-agent: *\nDisallow: /secret/\n' > "$T/doc/robots.txt"
 python3 -m http.server "$P" --bind 127.0.0.1 --directory "$T/doc" >/dev/null 2>&1 &
 SRV=$!
+trap 'kill "$SRV" 2>/dev/null' EXIT
 sleep 0.6
 mkdir -p "$T/out"; cd "$T/out" || exit 1
 wget -r "http://127.0.0.1:$P/" >/dev/null 2>&1
@@ -377,6 +382,7 @@ printf '<html><body>deepest</body></html>' > "$T/doc/deep/page3.html"
 printf 'asset\n' > "$T/doc/assets.txt"
 python3 -m http.server "$P" --bind 127.0.0.1 --directory "$T/doc" >/dev/null 2>&1 &
 SRV=$!
+trap 'kill "$SRV" 2>/dev/null' EXIT
 sleep 0.6
 mkdir -p "$T/mir"; cd "$T/mir" || exit 1
 wget -m -p -k -K "http://127.0.0.1:$P/" >/dev/null 2>&1; echo "mirror rc=$? (want 0)"
