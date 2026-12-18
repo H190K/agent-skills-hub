@@ -335,7 +335,7 @@ cd /tmp && rm -rf "$T"
 
 ```bash
 T="$(mktemp -d /tmp/wget_demo5.XXXXXX)"; P="${WGET_PORT:-8127}"
-mkdir -m 755 "$T/doc/secret"
+mkdir -p -m 755 "$T/doc/secret"
 printf '<html><body><a href="fine.txt">f</a> <a href="secret/hidden.txt">h</a> <a href="http://localhost:%s/open.txt">o</a></body></html>' "$P" > "$T/doc/index.html"
 printf 'fine content\n' > "$T/doc/fine.txt"
 printf 'hidden content\n' > "$T/doc/secret/hidden.txt"
