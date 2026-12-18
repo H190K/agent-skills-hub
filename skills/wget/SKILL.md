@@ -375,7 +375,7 @@ into the populated one would hit `f.txt.1`-style suffixes and a
 
 ```bash
 T="$(mktemp -d /tmp/wget_demo6.XXXXXX)"; P="${WGET_PORT:-8128}"
-mkdir -m 755 "$T/doc/deep"
+mkdir -p -m 755 "$T/doc/deep"
 printf '<html><body><a href="two.html">2</a> <a href="assets.txt">a</a></body></html>' > "$T/doc/page1.html"
 printf '<html><body><a href="deep/page3.html">3</a></body></html>' > "$T/doc/two.html"
 printf '<html><body>deepest</body></html>' > "$T/doc/deep/page3.html"
