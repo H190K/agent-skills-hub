@@ -348,13 +348,16 @@ mkdir -p "$T/out"; cd "$T/out" || exit 1
 wget -r "http://127.0.0.1:$P/" >/dev/null 2>&1
 echo "rc=$? (want 0) - landing tree, expect fine.txt but NO hidden.txt/open.txt:"
 find . -type f | sort
+test ! -e "127.0.0.1:$P/secret/hidden.txt" && echo "silent-robots-skip confirmed (rc 0, file absent)"
 echo "audit the refusals (want ROBOTS and SPANNEDHOST rows):"
 wget -r --rejected-log rej.tsv "http://127.0.0.1:$P/" >/dev/null 2>&1
 awk -F'\t' 'NR>1 {print $1, $2}' rej.tsv
+REASONS=$(awk -F'\t' 'NR>1 {print $1}' rej.tsv | sort -u | tr '\n' ' ')
+case "$REASONS" in *ROBOTS*SPANNEDHOST*|*SPANNEDHOST*ROBOTS*) echo "reasons-ok";; *) echo "reasons-MISSING (got: $REASONS)"; exit 1;; esac
 echo "and robots=off + -H unlock everything (want all four):"
 mkdir -p ../out2 && cd ../out2 || exit 1
 wget -r -e robots=off -H "http://127.0.0.1:$P/" >/dev/null 2>&1
-find . -type f | grep -cE 'hidden.txt|open.txt' | grep -qx 2 && echo "both unlocked" || echo "check flags"
+N=$(find . -type f | grep -cE 'hidden.txt|open.txt'); echo "unlocked count=$N (want 2)"
 kill "$SRV" 2>/dev/null
 cd /tmp && rm -rf "$T"
 ```
