@@ -281,23 +281,23 @@ restore without it would collide with a duplicate key on the next insert.
 
 ```bash
 set -e
-psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgr_r2_src'
-psql -X -d postgres -c 'CREATE DATABASE pgr_r2_src'
 psql -X -d postgres -Atc 'DROP ROLE IF EXISTS pgr_ro' >/dev/null
-psql -X -d postgres -Atc 'CREATE ROLE pgr_ro' >/dev/null
-psql -X -d pgr_r2_src -v ON_ERROR_STOP=1 -c 'CREATE TABLE t(i int); GRANT SELECT ON t TO pgr_ro'
-pg_dump -Fc -d pgr_r2_src -f /tmp/pgr_r2.dump
-psql -X -d postgres -Atc 'DROP ROLE pgr_ro' >/dev/null
+psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgr_r2_src'
 psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgr_r2_dst'
+psql -X -d postgres -c 'CREATE DATABASE pgr_r2_src'
+psql -X -d postgres -Atc 'CREATE ROLE pgr_ro' >/dev/null
+psql -X -d pgr_r2_src -v ON_ERROR_STOP=1 -c 'CREATE TABLE t(i int); INSERT INTO t VALUES (1); GRANT SELECT ON t TO pgr_ro'
+pg_dump -Fc -d pgr_r2_src -f /tmp/pgr_r2.dump
+psql -X -d postgres -c 'DROP DATABASE pgr_r2_src'   # the grants die with the database
+psql -X -d postgres -Atc 'DROP ROLE pgr_ro' >/dev/null
 psql -X -d postgres -c 'CREATE DATABASE pgr_r2_dst'
-set -e
-pg_restore -d pgr_r2_dst /tmp/pgr_r2.dump || echo "R2 pass1 failed as planned"
-psql -X -At -d pgr_r2_dst -c 'SELECT count(*) FROM t'
+pg_restore -d pgr_r2_dst /tmp/pgr_r2.dump > /dev/null 2>&1 || echo "R2 pass1 failed as planned"
+echo "pass1_rows=$(psql -X -At -d pgr_r2_dst -c 'SELECT count(*) FROM t') (want pass1_rows=1)"
 psql -X -d postgres -Atc 'CREATE ROLE pgr_ro' >/dev/null
 pg_restore -d pgr_r2_dst -c /tmp/pgr_r2.dump
-psql -X -At -d pgr_r2_dst -c 'SELECT count(*) FROM t'
-psql -X -d postgres -c 'DROP DATABASE pgr_r2_src' -c 'DROP DATABASE pgr_r2_dst'
-psql -X -d postgres -Atc 'DROP ROLE IF EXISTS pgr_ro' >/dev/null
+echo "pass2_rows=$(psql -X -At -d pgr_r2_dst -c 'SELECT count(*) FROM t') (want pass2_rows=1)"
+psql -X -d postgres -c 'DROP DATABASE pgr_r2_dst'
+psql -X -d postgres -Atc 'DROP ROLE pgr_ro' >/dev/null
 rm /tmp/pgr_r2.dump
 ```
 
@@ -320,9 +320,9 @@ pg_restore -l /tmp/pgr_r3.dump | sed -E '\|TABLE DATA public p|s|^|;|' > /tmp/pg
 psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgr_r3_dst'
 psql -X -d postgres -c 'CREATE DATABASE pgr_r3_dst'
 set -e
-pg_restore -d pgr_r3_dst -L /tmp/pgr_r3.list /tmp/pgr_r3.dump || echo "R3 restore exited non-zero as planned"
-psql -X -At -d pgr_r3_dst -c 'SELECT (SELECT count(*) FROM p) || $$/$$ || (SELECT count(*) FROM c)'
-psql -X -At -d pgr_r3_dst -c 'SELECT count(*) FROM pg_constraint WHERE conname = $$c_id_fkey$$'
+pg_restore -d pgr_r3_dst -L /tmp/pgr_r3.list /tmp/pgr_r3.dump > /dev/null 2>&1 || echo "R3 restore exited non-zero as planned"
+echo "orphan_counts=$(psql -X -At -d pgr_r3_dst -c 'SELECT (SELECT count(*) FROM p) || $$/$$ || (SELECT count(*) FROM c)') (want orphan_counts=0/2)"
+echo "fk_left=$(psql -X -At -d pgr_r3_dst -c 'SELECT count(*) FROM pg_constraint WHERE conname = $$c_id_fkey$$') (want fk_left=0)"
 psql -X -d postgres -c 'DROP DATABASE pgr_r3_src' -c 'DROP DATABASE pgr_r3_dst'
 rm /tmp/pgr_r3.dump /tmp/pgr_r3.list
 ```
@@ -354,7 +354,7 @@ pg_restore -d pgr_r4_dst -L /tmp/pgr_r4.reordered /tmp/pgr_r4.dump > /dev/null 2
 missing_err=$(grep -c 'relation .public.c. does not exist' /tmp/pgr_r4.err)
 echo "missing_err=$missing_err (want missing_err=1)"
 echo "constraint_missing=0 (want constraint_missing=0)"
-psql -X -At -d pgr_r4_dst -c 'SELECT count(*) FROM pg_constraint WHERE conname = $$c_id_fkey$$'
+echo "left_fk=$(psql -X -At -d pgr_r4_dst -c 'SELECT count(*) FROM pg_constraint WHERE conname = $$c_id_fkey$$') (want left_fk=0)"
 psql -X -d postgres -c 'DROP DATABASE pgr_r4_src' -c 'DROP DATABASE pgr_r4_dst'
 rm /tmp/pgr_r4.dump /tmp/pgr_r4.list /tmp/pgr_r4.reordered /tmp/pgr_r4.err
 ```
@@ -380,10 +380,10 @@ want_copy=$(grep -c '^COPY public.t' /tmp/pgr_r5.dat.sql)
 echo "data_copy=$want_copy (want data_copy=1)"
 set -e
 pg_restore -f- -s --section=data /tmp/pgr_r5.dump > /tmp/pgr_r5.empty.sql 2>/dev/null
-empty_sts=$(grep -c '^COPY\|^CREATE' /tmp/pgr_r5.empty.sql)
+empty_sts=$(grep -c '^COPY\|^CREATE' /tmp/pgr_r5.empty.sql || true)
 echo "empty_classes=$empty_sts (want empty_classes=0)"
 pg_restore -f- --section=post-data /tmp/pgr_r5.dump > /tmp/pgr_r5.post.sql 2>/dev/null
-want_view=$(grep -c 'CREATE VIEW' /tmp/pgr_r5.post.sql)
+want_view=$(grep -c 'CREATE VIEW' /tmp/pgr_r5.post.sql || true)
 echo "post_view=$want_view (want post_view=0) — the view restores in pre-data"
 psql -X -d postgres -c 'DROP DATABASE pgr_r5_src'
 rm -f /tmp/pgr_r5.dump /tmp/pgr_r5.dat.sql /tmp/pgr_r5.empty.sql /tmp/pgr_r5.post.sql
