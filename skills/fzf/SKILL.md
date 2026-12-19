@@ -1,10 +1,10 @@
 ---
 name: fzf
-version: 1.0.0
+version: 1.0.1
 author: H190K
 license: MIT
 platforms: [linux, macos, bsd, windows]
-description: "Use when picking items from a list in a script or a shell - fuzzy-match files, git branches, log lines, or command output with fzf. Covers headless --filter mode for scripts (exit-code taxonomy, field/index expressions, the accept-nth raw-span output quirk, smart-case and quoted-term semantics), what changes on a real terminal (multi output order, --expect key lines, signals), FZF_DEFAULT_* env vars, the built-in file walker, and shell integration. Measured live on fzf 0.74.5."
+description: "Use when picking items from a list in a script or a shell - fuzzy-match files, git branches, log lines, or command output with fzf. Covers headless --filter mode for scripts (exit-code taxonomy, field/index expressions, the accept-nth raw-span output quirk, smart-case and quoted-term semantics), what changes on a real terminal (multi output order, --expect key lines, signals), FZF_DEFAULT_* env vars, the built-in file walker, and shell integration. Measured live on fzf 0.74.5 and 0.76.0."
 ---
 
 # fzf — fuzzy picker for scripts and terminals
@@ -186,6 +186,31 @@ the finder in a tmux pane or popup (popup needs tmux 3.2+; the wrapper parses `t
 numerically with an awk compare and a `bc` fallback) — and 0.74.5 carries security fixes for it:
 attached layout sizes are no longer evaluated through bash arithmetic (GHSA-w6x2-f5m4-xw82) and
 zsh completion moved its FIFO into a private `mktemp -d` directory (GHSA-7rj6-7pqx-v7rm).
+
+## New since 0.74.5 (0.75.0 / 0.76.0, re-measured on 0.76.0)
+
+- **Umlaut/diacritic queries match both normalizations**: a composed
+  (NFC) query matches a decomposed (NFD) candidate and the other way
+  around — `--filter naive` printed the NFD `naïve` and the NFD spelling
+  of `naive` matched the NFC item (measured both directions, rc 0;
+  candidates mixing both forms inside one matched span can still miss,
+  and the release note also flags ranking differences between the two
+  forms). Queries that genuinely differ do not invent matches:
+  `--filter naiive` found nothing, rc 1.
+- **Spinner controls (0.76.0)**: `--no-spinner` and `--spinner=CHARS`
+  parse and run cleanly in headless `--filter` mode (rc 0, no output
+  impact); a bogus value is the usage band rc 2 (measured stderr:
+  `inappropriate ioctl for device` — a TTY-measurement failure, not a
+  value check; treat the rc, not the message, as the contract).
+- **toggle-zoom (0.76.0)**, bound to `alt-z` by default, swaps the
+  `--height` area for full screen via the alternate screen (TTY-only;
+  no effect headless). **0.75.0** added the
+  `change/transform/bg-transform-info-command` actions and fixed
+  `transform-nth`/`transform-with-nth` outputs no longer being split at
+  `|` (only `change-nth`/`change-with-nth` rotate through those).
+- The headless taxonomy above re-verified unchanged on 0.76.0: match
+  rc 0, no-match and empty-input rc 1, bad option rc 2, `--accept-nth`
+  raw-span output identical, smart-case identical.
 
 ## Version caveats (Ubuntu noble 0.44.1 cross-check)
 
