@@ -281,9 +281,9 @@ restore without it would collide with a duplicate key on the next insert.
 
 ```bash
 set -e
-psql -X -d postgres -Atc 'DROP ROLE IF EXISTS pgr_ro' >/dev/null
-psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgr_r2_src'
+psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgr_r2_src'   # databases first: grants depend on them
 psql -X -d postgres -c 'DROP DATABASE IF EXISTS pgr_r2_dst'
+psql -X -d postgres -Atc 'DROP ROLE IF EXISTS pgr_ro' >/dev/null
 psql -X -d postgres -c 'CREATE DATABASE pgr_r2_src'
 psql -X -d postgres -Atc 'CREATE ROLE pgr_ro' >/dev/null
 psql -X -d pgr_r2_src -v ON_ERROR_STOP=1 -c 'CREATE TABLE t(i int); INSERT INTO t VALUES (1); GRANT SELECT ON t TO pgr_ro'
