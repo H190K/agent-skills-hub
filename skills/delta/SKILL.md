@@ -1,6 +1,6 @@
 ---
 name: delta
-version: 1.0.1
+version: 1.0.2
 description: "Use when rendering a git diff, patch or two-file diff for a human: install delta (release binary byte-identical to the official .deb), the stdin-only input model with silent positional two-file mode, why color persists in pipes while the auto pager withholds TTY output past one screen, light/dark and TERM-driven color depth, side-by-side and navigate layouts, the gitconfig feature system, config resolution traps, and exit codes. Use when a diff renders monochrome or a pager stalls a script."
 ---
 
@@ -231,10 +231,10 @@ so `git add -p`'s internal diff keeps its own layout. Prefer config keys
   terminal (its fail-closed message, see below). A bad value for
   `--side-by-side[=<WHEN>]` is rc 2 here and lists the accepted forms.
 
-## New since 0.20.1 (0.21.1 → 0.23.0, measured on 0.23.0)
+## New since 0.20.1 (0.21.1 → 0.25.0, measured on 0.23.0 and 0.25.0)
 
-Upstream shipped four releases in eight weeks (0.21.1, 0.21.2, 0.22.0,
-0.23.0 — a live cadence; re-probe anything you rely on).
+Upstream shipped six releases in under four months (0.21.1 through
+0.25.0 — a live cadence; re-probe anything you rely on).
 
 - **Negatable toggles**: boolean flags now accept a `=false` form —
   `--navigate=false`, `--keep-plus-minus-markers=false`,
@@ -261,15 +261,53 @@ Upstream shipped four releases in eight weeks (0.21.1, 0.21.2, 0.22.0,
   install reports `There are no [delta-tui] sections in git config.` and
   rc 0 (that pairing is the release notes' own command after a breaking
   TUI-config change in 0.22.0).
-- **Config surface 39 → 98 keys**: `--show-config` went from 39 keys on
-  0.20.1 to 98 on 0.23.0 (measured both pins). The additions are whole
-  style families — `grep-*` (its own highlight classes), `blame-*` (git
-  blame rendering), `merge-conflict-*`, `line-numbers-*-style`, and
-  `map-styles` — 30 keys across those families; none is named `tui`.
+- **Config surface 39 → 98 → 104 keys**: `--show-config` went from 39 keys
+  on 0.20.1 to 98 on 0.23.0 to 104 on 0.25.0 (measured all three pins;
+  the dump now indents and aligns every `key = value` line, so old
+  line-anchored greps need a whitespace-tolerant pattern). The additions
+  are whole style families — `grep-*` (its own highlight classes),
+  `blame-*` (git blame rendering), `merge-conflict-*`,
+  `line-numbers-*-style`, and `map-styles` — none named `tui`.
 - **PyPI channel (0.23.0)**: official platform wheels now publish as
   `git_delta` on PyPI; `pip install git_delta` installs 0.23.0 and a
   working `delta` command (measured in a fresh venv). The much older
   0.0.1 files on that PyPI name predate the official channel.
+
+- **0.24.0 makes the TUI a review interface, plus three new subcommands**
+  (the TUI is upstream-experimental; interfaces may change):
+  `delta cat <file>` shows a file with syntax highlighting and line
+  numbers, renders markdown by default, and takes `--render-markdown=false`
+  to turn that off plus `-H <line-range>` highlights (measured rc 0 with
+  all three option classes present in `--help`); `delta rgi` is an
+  interactive ripgrep+fzf search — fail-closed without the dependency:
+  `delta rgi: 'fzf' not found on PATH; please install fzf` (measured on a
+  fzf-less host); and `--agent-instructions` prints delta's own
+  instructions for AI agents as a plain stream (20,208 bytes, rc 0 on
+  0.25.0).
+- **`delta` alone in a git repository now starts the TUI (0.25.0)** —
+  but only with a terminal: a pty run inside a repo captured the
+  alt-screen entry sequence and a clean exit 0; **the same bare `delta`
+  with a pipe or redirect still follows the stdin contract above** (empty
+  stdin passthrough, rc 0 — automation unchanged), and `delta --tui`
+  without a terminal remains the fail-closed rc 2
+  `delta tui needs a terminal to draw in. To write a diff to a file or a
+  pipe, use delta, not delta tui`.
+- **Light/dark config sections (0.24.0)**: `[delta "dark"]` and
+  `[delta "light"]` set features that apply only in the matching mode
+  (accepted rc 0 measured).
+- **Precedence wobble restored (0.25.0)**: keys set in `[delta]` override
+  features named in `--features`/`DELTA_FEATURES` as they did before
+  0.24.0. Measured on 0.25.0 with `--show-config` as the truth channel:
+  `[delta] max-line-length = 5` beat a feature's `= 500` through the
+  flag path, the env path and the `[delta] features =` path (effective
+  value `5` in every variant; rendered output truncated to 4 characters
+  plus the wrap arrow). The 0.24.0 window briefly gave features the
+  precedence (upstream release note), so any 0.24.0 fleet is the odd one.
+- **LF↔CRLF change markers (0.25.0)**: a line whose line ending changed
+  gets the `␍`/`␊` marker rendered inline; a whole block changing gets a
+  one-line note instead, and matching endings stay unmarked
+  (measured `end␍` on the fixture). `--raw` keeps the bytes verbatim
+  (measured a literal `^M` on the plus line under `cat -v`).
 
 ## Divergence — Ubuntu noble ships git-delta 0.16.5
 
