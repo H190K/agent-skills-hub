@@ -283,6 +283,7 @@ if ! command -v pg_dumpall >/dev/null 2>&1; then
   export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
   cd - >/dev/null
 fi
+export PGDATABASE=postgres
 trap 'pg_ctl -D "$PGD" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 initdb -D "$PGD" -A trust -U probe >/dev/null
 pg_ctl -D "$PGD" -l "$TMP/c1.log" -o "-p 5651 -k $SOCK -c listen_addresses=''" -w start >/dev/null
@@ -314,6 +315,7 @@ if ! command -v pg_dumpall >/dev/null 2>&1; then
   export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
   cd - >/dev/null
 fi
+export PGDATABASE=postgres
 trap 'pg_ctl -D "$PGD" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 initdb -D "$PGD" -A trust -U probe >/dev/null
 pg_ctl -D "$PGD" -l "$TMP/c2.log" -o "-p 5652 -k $SOCK -c listen_addresses=''" -w start >/dev/null
@@ -353,6 +355,7 @@ if ! command -v pg_dumpall >/dev/null 2>&1; then
   export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
   cd - >/dev/null
 fi
+export PGDATABASE=postgres
 trap 'pg_ctl -D "$PGD" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 initdb -D "$PGD" -A trust -U probe >/dev/null
 pg_ctl -D "$PGD" -l "$TMP/c3.log" -o "-p 5653 -k $SOCK -c listen_addresses=''" -w start >/dev/null
@@ -388,6 +391,7 @@ if ! command -v pg_dumpall >/dev/null 2>&1; then
   export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
   cd - >/dev/null
 fi
+export PGDATABASE=postgres
 trap 'pg_ctl -D "$PGD" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 initdb -D "$PGD" -A trust -U probe >/dev/null
 pg_ctl -D "$PGD" -l "$TMP/c4.log" -o "-p 5654 -k $SOCK -c listen_addresses=''" -w start >/dev/null
@@ -418,6 +422,7 @@ if ! command -v pg_dumpall >/dev/null 2>&1; then
   export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
   cd - >/dev/null
 fi
+export PGDATABASE=postgres
 PGA=$TMP/ca; PGB=$TMP/cb
 trap 'for d in "$PGA" "$PGB"; do pg_ctl -D "$d" stop -m immediate >/dev/null 2>&1 || true; done; rm -rf "$TMP"' EXIT
 initdb -D "$PGA" -A trust -U bootadmin_a >/dev/null
@@ -462,6 +467,7 @@ if ! command -v pg_dumpall >/dev/null 2>&1; then
   export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
   cd - >/dev/null
 fi
+export PGDATABASE=postgres
 PGA=$TMP/ca; PGB=$TMP/cb; PGC=$TMP/cc
 trap 'for d in "$PGA" "$PGB" "$PGC"; do pg_ctl -D "$d" stop -m immediate >/dev/null 2>&1 || true; done; rm -rf "$TMP"' EXIT
 initdb -D "$PGA" -A trust -U probe >/dev/null
