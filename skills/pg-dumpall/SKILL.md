@@ -292,10 +292,10 @@ psql -X -h "$SOCK" -p 5651 -U probe -v ON_ERROR_STOP=1 \
 psql -X -h "$SOCK" -p 5651 -U probe -v ON_ERROR_STOP=1 \
   -c "SET password_encryption='md5'; CREATE ROLE r_md5 LOGIN PASSWORD 'pw_md5'" >/dev/null
 pg_dumpall -h "$SOCK" -p 5651 -U probe -g > "$TMP/g.sql"
-G=$(grep -c '^CREATE ROLE' "$TMP/g.sql"); echo "roles=$G (want roles=3)"; [ "$G" = 3 ]
-S=$(grep -cF "PASSWORD 'SCRAM-SHA-256" "$TMP/g.sql"); echo "scram=$S (want scram=1)"; [ "$S" = 1 ]
-M=$(grep -cF "PASSWORD 'md5" "$TMP/g.sql"); echo "md5=$M (want md5=1)"; [ "$M" = 1 ]
-D=$(grep -c '^CREATE DATABASE' "$TMP/g.sql"); echo "dbs=$D (want dbs=0)"; [ "$D" = 0 ]
+G=$(grep -c '^CREATE ROLE' "$TMP/g.sql" || true); echo "roles=$G (want roles=3)"; [ "$G" = 3 ]
+S=$(grep -cF "PASSWORD 'SCRAM-SHA-256" "$TMP/g.sql" || true); echo "scram=$S (want scram=1)"; [ "$S" = 1 ]
+M=$(grep -cF "PASSWORD 'md5" "$TMP/g.sql" || true); echo "md5=$M (want md5=1)"; [ "$M" = 1 ]
+D=$(grep -c '^CREATE DATABASE' "$TMP/g.sql" || true); echo "dbs=$D (want dbs=0)"; [ "$D" = 0 ]
 ```
 
 Expected: rc 0 with all four `want` lines matching — three roles (the bootstrap
@@ -329,13 +329,13 @@ psql -X -h "$SOCK" -p 5652 -U probe -v ON_ERROR_STOP=1 -d app2 \
 psql -X -h "$SOCK" -p 5652 -U probe -v ON_ERROR_STOP=1 \
   -c "ALTER ROLE app_owner SET client_min_messages TO 'warning'" >/dev/null
 pg_dumpall -h "$SOCK" -p 5652 -U probe > "$TMP/all.sql"
-D=$(grep -c '^CREATE DATABASE' "$TMP/all.sql"); echo "dbs=$D (want dbs=2)"; [ "$D" = 2 ]
-T1=$(grep -cF '\connect template1' "$TMP/all.sql"); echo "t1_connect=$T1 (want t1_connect=1)"; [ "$T1" = 1 ]
-T0=$(grep -cF '\connect template0' "$TMP/all.sql"); echo "t0_connect=$T0 (want t0_connect=0)"; [ "$T0" = 0 ]
-C0=$(grep -c '^CREATE DATABASE template0' "$TMP/all.sql"); echo "t0_create=$C0 (want t0_create=0)"; [ "$C0" = 0 ]
-CP=$(grep -c '^COPY ' "$TMP/all.sql"); echo "copies=$CP (want copies=2)"; [ "$CP" = 2 ]
+D=$(grep -c '^CREATE DATABASE' "$TMP/all.sql" || true); echo "dbs=$D (want dbs=2)"; [ "$D" = 2 ]
+T1=$(grep -cF '\connect template1' "$TMP/all.sql" || true); echo "t1_connect=$T1 (want t1_connect=1)"; [ "$T1" = 1 ]
+T0=$(grep -cF '\connect template0' "$TMP/all.sql" || true); echo "t0_connect=$T0 (want t0_connect=0)"; [ "$T0" = 0 ]
+C0=$(grep -c '^CREATE DATABASE template0' "$TMP/all.sql" || true); echo "t0_create=$C0 (want t0_create=0)"; [ "$C0" = 0 ]
+CP=$(grep -c '^COPY ' "$TMP/all.sql" || true); echo "copies=$CP (want copies=2)"; [ "$CP" = 2 ]
 O=$(grep -c '^ALTER DATABASE app1 OWNER TO app_owner;' "$TMP/all.sql"); echo "owner=$O (want owner=1)"; [ "$O" = 1 ]
-RC=$(grep -cF 'ALTER ROLE app_owner SET' "$TMP/all.sql"); echo "rolecfg=$RC (want rolecfg=1)"; [ "$RC" = 1 ]
+RC=$(grep -cF 'ALTER ROLE app_owner SET' "$TMP/all.sql" || true); echo "rolecfg=$RC (want rolecfg=1)"; [ "$RC" = 1 ]
 ```
 
 Expected: rc 0 — two created databases, template1 connected-to and dumped,
@@ -362,14 +362,14 @@ pg_ctl -D "$PGD" -l "$TMP/c3.log" -o "-p 5653 -k $SOCK -c listen_addresses=''" -
 psql -X -h "$SOCK" -p 5653 -U probe -v ON_ERROR_STOP=1 -Atc 'CREATE ROLE app_owner LOGIN' >/dev/null
 psql -X -h "$SOCK" -p 5653 -U probe -v ON_ERROR_STOP=1 -c 'CREATE DATABASE app1 OWNER app_owner' >/dev/null
 pg_dumpall -h "$SOCK" -p 5653 -U probe -c > "$TMP/clean.sql"
-DD=$(grep -c '^DROP DATABASE' "$TMP/clean.sql"); echo "drop_dbs=$DD (want drop_dbs=3)"; [ "$DD" = 3 ]
-DR=$(grep -c '^DROP ROLE ' "$TMP/clean.sql"); echo "drop_roles=$DR (want drop_roles=2)"; [ "$DR" = 2 ]
+DD=$(grep -c '^DROP DATABASE' "$TMP/clean.sql" || true); echo "drop_dbs=$DD (want drop_dbs=3)"; [ "$DD" = 3 ]
+DR=$(grep -c '^DROP ROLE ' "$TMP/clean.sql" || true); echo "drop_roles=$DR (want drop_roles=2)"; [ "$DR" = 2 ]
 psql -X -h "$SOCK" -p 5653 -U probe -v ON_ERROR_STOP=1 -c 'CREATE DATABASE app1_tmp' >/dev/null
 pg_dumpall -h "$SOCK" -p 5653 -U probe -c --if-exists > "$TMP/cie.sql"
 IE=$(grep -c 'DROP DATABASE IF EXISTS app1;' "$TMP/cie.sql"); echo "ie_app1=$IE (want ie_app1=1)"; [ "$IE" = 1 ]
 BI=$(grep -cF 'DROP DATABASE postgres;' "$TMP/cie.sql"); echo "bare_builtin=$BI (want bare_builtin=1)"; [ "$BI" = 1 ]
 T1=$(grep -cF 'DROP DATABASE template1;' "$TMP/cie.sql"); echo "bare_t1=$T1 (want bare_t1=1)"; [ "$T1" = 1 ]
-RE=$(grep -c '^CREATE DATABASE postgres' "$TMP/cie.sql"); echo "recreate_pg=$RE (want recreate_pg=1)"; [ "$RE" = 1 ]
+RE=$(grep -c '^CREATE DATABASE postgres' "$TMP/cie.sql" || true); echo "recreate_pg=$RE (want recreate_pg=1)"; [ "$RE" = 1 ]
 ```
 
 Expected: rc 0 — the `-c` drop list counts app1, postgres and template1 (no
@@ -398,10 +398,10 @@ pg_ctl -D "$PGD" -l "$TMP/c4.log" -o "-p 5654 -k $SOCK -c listen_addresses=''" -
 psql -X -h "$SOCK" -p 5654 -U probe -v ON_ERROR_STOP=1 -c 'CREATE DATABASE app1' >/dev/null
 psql -X -h "$SOCK" -p 5654 -U probe -v ON_ERROR_STOP=1 -c 'CREATE DATABASE app2' >/dev/null
 pg_dumpall -h "$SOCK" -p 5654 -U probe --exclude-database='app1' > "$TMP/ex1.sql"
-E1=$(grep -c '^CREATE DATABASE' "$TMP/ex1.sql"); echo "ex_one=$E1 (want ex_one=1)"; [ "$E1" = 1 ]
-C1=$(grep -cF '\connect app1' "$TMP/ex1.sql"); echo "ex_connect=$C1 (want ex_connect=0)"; [ "$C1" = 0 ]
+E1=$(grep -c '^CREATE DATABASE' "$TMP/ex1.sql" || true); echo "ex_one=$E1 (want ex_one=1)"; [ "$E1" = 1 ]
+C1=$(grep -cF '\connect app1' "$TMP/ex1.sql" || true); echo "ex_connect=$C1 (want ex_connect=0)"; [ "$C1" = 0 ]
 pg_dumpall -h "$SOCK" -p 5654 -U probe --exclude-database=zzz_missing > "$TMP/ex2.sql"
-E2=$(grep -c '^CREATE DATABASE' "$TMP/ex2.sql"); echo "ex_none=$E2 (want ex_none=2)"; [ "$E2" = 2 ]
+E2=$(grep -c '^CREATE DATABASE' "$TMP/ex2.sql" || true); echo "ex_none=$E2 (want ex_none=2)"; [ "$E2" = 2 ]
 ```
 
 Expected: rc 0 — an excluded database loses both its `CREATE DATABASE` line and
@@ -427,7 +427,7 @@ PGA=$TMP/ca; PGB=$TMP/cb
 trap 'for d in "$PGA" "$PGB"; do pg_ctl -D "$d" stop -m immediate >/dev/null 2>&1 || true; done; rm -rf "$TMP"' EXIT
 initdb -D "$PGA" -A trust -U bootadmin_a >/dev/null
 pg_ctl -D "$PGA" -l "$TMP/ca.log" -o "-p 5655 -k $SOCK -c listen_addresses=''" -w start >/dev/null
-psql -X -h "$SOCK" -p 5655 -U bootadmin_a -v ON_ERROR_STOP=1 -Atc 'CREATE ROLE r_pw LOGIN PASSWORD $$pw_r5$$' >/dev/null
+psql -X -h "$SOCK" -p 5655 -U bootadmin_a -v ON_ERROR_STOP=1 -Atc 'CREATE ROLE r_pw LOGIN PASSWORD 'pw_r5'' >/dev/null
 psql -X -h "$SOCK" -p 5655 -U bootadmin_a -v ON_ERROR_STOP=1 -Atc 'CREATE ROLE r_cfg LOGIN' >/dev/null
 psql -X -h "$SOCK" -p 5655 -U bootadmin_a -v ON_ERROR_STOP=1 \
   -c "CREATE DATABASE app1 OWNER r_cfg" >/dev/null
@@ -477,7 +477,7 @@ initdb -D "$PGB" -A trust -U probe >/dev/null
 pg_ctl -D "$PGB" -l "$TMP/cb.log" -o "-p 5658 -k $SOCK -c listen_addresses=''" -w start >/dev/null
 psql -X -h "$SOCK" -p 5658 -U probe -v ON_ERROR_STOP=1 -f "$TMP/g.sql" > /dev/null 2> "$TMP/r6.err" \
   || echo "R6 collision restore died as planned"
-COL=$(grep -cF 'role "probe" already exists' "$TMP/r6.err"); echo "collision=$COL (want collision=1)"; [ "$COL" = 1 ]
+COL=$(grep -cF 'role "probe" already exists' "$TMP/r6.err" || true); echo "collision=$COL (want collision=1)"; [ "$COL" = 1 ]
 initdb -D "$PGC" -A trust -U bootadmin2 >/dev/null
 pg_ctl -D "$PGC" -l "$TMP/cc.log" -o "-p 5659 -k $SOCK -c listen_addresses=''" -w start >/dev/null
 psql -X -h "$SOCK" -p 5659 -U bootadmin2 -v ON_ERROR_STOP=1 -f "$TMP/g.sql" > /dev/null
