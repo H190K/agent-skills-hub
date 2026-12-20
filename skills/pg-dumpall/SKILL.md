@@ -274,8 +274,15 @@ user. `psql -X` skips startup files.
 
 ```bash
 set -e
-BIN=/usr/lib/postgresql/16/bin; export PATH=$BIN:$PATH
 TMP=$(mktemp -d /tmp/dpa_r1_XXXXXX); SOCK=$TMP/s; PGD=$TMP/c1; mkdir -p "$SOCK"
+if ! command -v pg_dumpall >/dev/null 2>&1; then
+  cd "$TMP" && mkdir -p pgroot
+  apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
 trap 'pg_ctl -D "$PGD" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 initdb -D "$PGD" -A trust -U probe >/dev/null
 pg_ctl -D "$PGD" -l "$TMP/c1.log" -o "-p 5651 -k $SOCK -c listen_addresses=''" -w start >/dev/null
@@ -298,8 +305,15 @@ zero database creation lines in a globals-only dump.
 
 ```bash
 set -e
-BIN=/usr/lib/postgresql/16/bin; export PATH=$BIN:$PATH
 TMP=$(mktemp -d /tmp/dpa_r2_XXXXXX); SOCK=$TMP/s; PGD=$TMP/c2; mkdir -p "$SOCK"
+if ! command -v pg_dumpall >/dev/null 2>&1; then
+  cd "$TMP" && mkdir -p pgroot
+  apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
 trap 'pg_ctl -D "$PGD" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 initdb -D "$PGD" -A trust -U probe >/dev/null
 pg_ctl -D "$PGD" -l "$TMP/c2.log" -o "-p 5652 -k $SOCK -c listen_addresses=''" -w start >/dev/null
@@ -330,8 +344,15 @@ blocks, one ownership line and one role config line.
 
 ```bash
 set -e
-BIN=/usr/lib/postgresql/16/bin; export PATH=$BIN:$PATH
 TMP=$(mktemp -d /tmp/dpa_r3_XXXXXX); SOCK=$TMP/s; PGD=$TMP/c3; mkdir -p "$SOCK"
+if ! command -v pg_dumpall >/dev/null 2>&1; then
+  cd "$TMP" && mkdir -p pgroot
+  apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
 trap 'pg_ctl -D "$PGD" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 initdb -D "$PGD" -A trust -U probe >/dev/null
 pg_ctl -D "$PGD" -l "$TMP/c3.log" -o "-p 5653 -k $SOCK -c listen_addresses=''" -w start >/dev/null
@@ -358,8 +379,15 @@ dropped with the scratch directory, so no leftovers remain.
 
 ```bash
 set -e
-BIN=/usr/lib/postgresql/16/bin; export PATH=$BIN:$PATH
 TMP=$(mktemp -d /tmp/dpa_r4_XXXXXX); SOCK=$TMP/s; PGD=$TMP/c4; mkdir -p "$SOCK"
+if ! command -v pg_dumpall >/dev/null 2>&1; then
+  cd "$TMP" && mkdir -p pgroot
+  apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
 trap 'pg_ctl -D "$PGD" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$TMP"' EXIT
 initdb -D "$PGD" -A trust -U probe >/dev/null
 pg_ctl -D "$PGD" -l "$TMP/c4.log" -o "-p 5654 -k $SOCK -c listen_addresses=''" -w start >/dev/null
@@ -381,8 +409,15 @@ exclude verification).
 
 ```bash
 set -e
-BIN=/usr/lib/postgresql/16/bin; export PATH=$BIN:$PATH
 TMP=$(mktemp -d /tmp/dpa_r5_XXXXXX); SOCK=$TMP/s; mkdir -p "$SOCK"
+if ! command -v pg_dumpall >/dev/null 2>&1; then
+  cd "$TMP" && mkdir -p pgroot
+  apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
 PGA=$TMP/ca; PGB=$TMP/cb
 trap 'for d in "$PGA" "$PGB"; do pg_ctl -D "$d" stop -m immediate >/dev/null 2>&1 || true; done; rm -rf "$TMP"' EXIT
 initdb -D "$PGA" -A trust -U bootadmin_a >/dev/null
@@ -418,8 +453,15 @@ intact.
 
 ```bash
 set -e
-BIN=/usr/lib/postgresql/16/bin; export PATH=$BIN:$PATH
 TMP=$(mktemp -d /tmp/dpa_r6_XXXXXX); SOCK=$TMP/s; mkdir -p "$SOCK"
+if ! command -v pg_dumpall >/dev/null 2>&1; then
+  cd "$TMP" && mkdir -p pgroot
+  apt-get download postgresql-16 postgresql-client-16 libpq5 >/dev/null 2>&1
+  for deb in ./*.deb; do dpkg-deb -x "$deb" pgroot; done
+  export LD_LIBRARY_PATH="$PWD/pgroot/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH"
+  export PATH="$PWD/pgroot/usr/lib/postgresql/16/bin:$PATH"
+  cd - >/dev/null
+fi
 PGA=$TMP/ca; PGB=$TMP/cb; PGC=$TMP/cc
 trap 'for d in "$PGA" "$PGB" "$PGC"; do pg_ctl -D "$d" stop -m immediate >/dev/null 2>&1 || true; done; rm -rf "$TMP"' EXIT
 initdb -D "$PGA" -A trust -U probe >/dev/null
