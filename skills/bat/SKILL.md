@@ -1,27 +1,28 @@
 ---
 name: bat
-version: 1.0.0
+version: 1.1.0
 author: H190K
 license: MIT
 platforms: [linux, macos, windows]
-description: "Use when an agent must view or review files with syntax highlighting from scripts or pipelines - cat-compatible when piped, forced colors on demand, line numbers, line-range extraction, git-diff gutters, per-glob syntax mapping, themes and cache management. Every flag was measured live on the 0.26.1 release binary; the piped-default scripting traps are the sharpest content."
+description: "Use when an agent must view or review files with syntax highlighting from scripts or pipelines - cat-compatible when piped, forced colors on demand, line numbers, line-range extraction, git-diff gutters, per-glob syntax mapping, themes and cache management. Measured on the 0.26.1 release binary and re-measured on 0.27.0 (new -b/--sanitize/--wrap=word/-E/--fallback-syntax/BAT_WIDTH, dotfile mappings, hardened unknown -l); the piped-default scripting traps are the sharpest content."
 ---
 
 # bat — cat(1) clone with syntax highlighting, git markers and a pager
 
 `bat` prints files with syntax highlighting, line numbers and git-aware
 decorations; it also carries git-diff gutters, per-glob syntax mapping and a
-cache for extra syntaxes/themes. This skill documents the behavior of the
-**0.26.1 release binary** (sharkdp/bat, x86_64-unknown-linux-musl asset
-`bat-v0.26.1-x86_64-unknown-linux-musl.tar.gz`), every fact measured live on
-that binary plus a real TTY via a pty, and cross-checked against the Ubuntu
-24.04 distro build `batcat 0.24.0-1build1` (divergences flagged inline).
+cache for extra syntaxes/themes. This skill documents behavior measured live on
+the **0.26.1 release binary** (including the pty/TTY battery) and **re-measured
+on the 0.27.0 binary** (`bat-v0.27.0-x86_64-unknown-linux-musl`, piped probe
+battery), cross-checked against the Ubuntu 24.04 distro build
+`batcat 0.24.0-1build1` (divergences flagged inline). `--version` prints
+`bat 0.27.0 (a1a7917)` on the current pin.
 
 ## Install (no repo copy of anything here — install the tool, then run it)
 
 ```
-curl -sSL https://github.com/sharkdp/bat/releases/download/v0.26.1/bat-v0.26.1-x86_64-unknown-linux-musl.tar.gz \
-  | tar xzf - -C "$TMPDIR" ; "$TMPDIR"/bat-v0.26.1-x86_64-unknown-linux-musl/bat --version
+curl -sSL https://github.com/sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-x86_64-unknown-linux-musl.tar.gz \
+  | tar xzf - -C "$TMPDIR" ; "$TMPDIR"/bat-v0.27.0-x86_64-unknown-linux-musl/bat --version
 # distro route: `apt install bat` on Ubuntu noble gives you 0.24.0 named `batcat`,
 # dynamically linked (libgit2) and missing the 0.25/0.26 options - see divergence row
 ```
@@ -43,8 +44,11 @@ design (v0.26.1 hardens this). Measured consequences:
   where output is rendered/wrapped.
 - UTF-8 BOM, CRLF endings, a **missing final newline** (no newline is added)
   and **invalid UTF-8 bytes** pass through raw, rc 0.
-- An **unknown `-l` name is silently tolerated** (rc 0, un-highlighted):
-  language validation only runs when highlighting actually runs.
+- **0.27.0 hardened unknown `-l`: it now hard-fails everywhere** — piped stdin
+  dies rc 1 `[bat error]: unknown syntax: 'unknownlang'` and so does rendered
+  file mode (rc 1; a bad value paired with other usage conflicts still lands
+  in rc 2 territory). 0.26.1 tolerated the name silently (rc 0, un-highlighted):
+  language validation now runs even when nothing is highlighted.
 
 To get highlighting/decorations out of a pipeline, re-enable rendering:
 
@@ -58,9 +62,12 @@ bat --color=always --decorations=never file
 
 - `NO_COLOR` cannot defeat `-f` (measured: `-f` still colors with `NO_COLOR=1`).
 - `CLICOLOR_FORCE` is ignored: `CLICOLOR_FORCE=1` piped stays colorless.
-- The exceptions that DO render when piped: `-n`/`--number`, `-A`/`--show-all`,
-  `-s`/`--squeeze-blank`, `--terminal-width` (its presence forces `wrap=auto`
-  wrapping), anything under `--decorations=always`, and `-f`.
+- The exceptions that DO render when piped: `-n`/`--number`, `-b`/`--number-nonblank`
+  (0.27.0), `-A`/`--show-all`, `-s`/`--squeeze-blank`, `--terminal-width` with
+  **rendered** output (its wrapping needs a rendering switch: measured on 0.27.0 a
+  `--terminal-width=40` line passed through unwrapped under `--color=never -p`,
+  and wrapped with `--color=always`), anything under `--decorations=always`, and
+  `-f`.
 - **`-n` piped still numbers lines, but `--style=numbers` piped does not.**
   The carve-out is wired to the literal alias: `--decorations=never -n` kills
   the numbers again. So a "strip decorations but keep numbers" pipe is
@@ -126,7 +133,7 @@ renders (TTY or forced) — piped it is silently a no-op.
   case-insensitive (measured `-l PyThOn`). Unknown name while rendering:
   rc 1 `[bat error]: unknown syntax: 'nosuchlang'`.
 - `--list-languages` lists one `Name:ext1,ext2,...` line per syntax:
-  **183 syntaxes in 0.26.1** (173 in 0.24). Practical entries:
+  **188 syntaxes in 0.27.0** (183 in 0.26.1, 173 in 0.24). Practical entries:
   `Diff:diff,patch,*.debdiff`, `JSON:...ipynb...Pipfile.lock...`,
   `YAML:...CITATION.cff...`.
 - Extension-based detection: an unknown extension renders as plain text; an
@@ -198,6 +205,53 @@ Default style includes `changes` markers; the dedicated mode:
   `character`. An unknown mode is a clap error rc 2 listing the three values.
 - `--terminal-width` accepts `+N`/`-N` offsets against the real width.
 
+## 0.27.0 additions (measured on the 0.27.0 binary unless noted)
+
+- `-b, --number-nonblank` joins `-n`'s piped carve-out: bare `bat -b` numbers
+  when piped (`   1 hi`), and in rendered mode blank lines get **no number** —
+  measured `1 a` / empty gutter / `2 b` on `a\n\nb\n` (cat -b semantics;
+  0.26.1 lacked the flag).
+- `--sanitize=auto|always|never`: substitutes terminal-active control bytes
+  (escape, BEL, cursor moves, charset switches) with U+FFFD while keeping the
+  surrounding bytes. Measured: `a\x1b[31mb\x07c\x1b[0m` under
+  `--sanitize=always --color=never -p` → `a\uFFFD[31mb\uFFFDc\uFFFD[0m`; the
+  piped plain default leaves the same bytes raw (auto behaves like never
+  without rendering). The flag exists for untrusted input (Trojan-Source
+  mitigation, CVE-2021-42574).
+- `--wrap=word`: wraps at word boundaries (measured: a 73-char line wrapped to
+  an 8-word first line at `--terminal-width=40 --color=always -p`; wrapping
+  stays tied to rendering per the scripting rule above).
+- `BAT_WIDTH` env (in `--help`): supplies a width like `--terminal-width`
+  (parsing verified; the wrap-under-rendering rule applies to it as well).
+- `-E, --quiet-empty`: empty input prints nothing where a rendered empty file
+  still shows the header/grid — measured `-f empty` = header block rc 0,
+  `-f -E empty` = zero bytes rc 0.
+- `--fallback-syntax`/`--fallback-language`: apply a syntax **only when
+  auto-detection fails** — an extensionless no-shebang file rendered with rust
+  token colors under `--fallback-syntax=rust` (rc 0, ANSI output) while the
+  same file without it renders plain rc 0; a bad fallback name is fail-closed
+  rc 1 (`[bat error]: unknown syntax: 'rush'`). An explicitly unknown `-l`
+  still errors — the fallback does not rescue a bad manual override.
+- `--unbuffered`: streaming mode, parses rc 0 (measured echo of two lines).
+- `--no-custom-assets` + automatic cache build: with a custom asset in a
+  config-dir subdirectory (`~/.config/bat/themes/probe.tmTheme`), the first
+  call prints `custom themes or syntaxes found, building cache ...` and writes
+  `syntaxes.bin`/`themes.bin`/`metadata.yaml` into the cache dir (measured;
+  `--no-custom-assets` suppresses both the build and the message, measured).
+  A hand-made minimal `.tmTheme` triggered the build but never listed under
+  `--list-themes` — a real theme-format file is required; the auto-build
+  itself is verified live.
+- 188 languages via `-L` (183 in 0.26.1, 173 in the 0.24 distro build); themes
+  count unchanged at 28. New auto-mappings from the release notes (listed,
+  not separately reprobed): `.yamllint`, `.prettierrc`, `.eslintrc`,
+  `.clang-tidy`, `.kube/config` → YAML; `justfile`/`Justfile`/`*.justfile`
+  → Makefile; `BUILD` → Starlark. `bat --diagnostic --stdin=NAME` is NOT a
+  0.27 flag (clap `unexpected argument '--stdin'`, rc 2) — old diagnostics
+  recipes cannot verify mappings that way.
+- Reverse-video passthrough fix (release-noted): SGR 7/27 is re-emitted like
+  bold/dim/italic in ANSI input rendering instead of being dropped after the
+  first wrapped line.
+
 ## Pager
 
 - Default paging mode is `auto`: the pager runs **only when stdout is a TTY**
@@ -249,8 +303,8 @@ Default style includes `changes` markers; the dedicated mode:
 - **0** — success, including theme warnings and the silent-empty cases above.
 - **1** — runtime failure: missing file (`'nope.py': No such file or directory
   (os error 2)`), unreadable file (`Permission denied (os error 13)`),
-  directory given (`'.' is a directory.`), unknown syntax while rendering,
-  invalid line-range digits.
+  directory given (`'.' is a directory.`), unknown syntax (rendered since
+  0.26.1; piped too since 0.27.0), invalid line-range digits.
 - **2** — usage: unknown flags/options, invalid enum values (`--wrap`,
   `--nonprintable-notation`, negative `--squeeze-limit`), flags in the config
   file, and any `cache` misuse.
@@ -270,9 +324,9 @@ clap error rc 2 (`Requires a non-negative number`).
 ```
 # 0. One-time tool fetch (the only install the recipe needs); stay inside $d
 d=$(mktemp -d)
-curl -sSL https://github.com/sharkdp/bat/releases/download/v0.26.1/\
-bat-v0.26.1-x86_64-unknown-linux-musl.tar.gz | tar xzf - -C "$d"
-cd "$d/bat-v0.26.1-x86_64-unknown-linux-musl" || exit 1
+curl -sSL https://github.com/sharkdp/bat/releases/download/v0.27.0/\
+bat-v0.27.0-x86_64-unknown-linux-musl.tar.gz | tar xzf - -C "$d"
+cd "$d/bat-v0.27.0-x86_64-unknown-linux-musl" || exit 1
 
 # 1. Colorize a unified diff inside any pipeline (the diff syntax is a real one)
 printf 'int old() { return 1; }\n' > old.c
@@ -332,7 +386,8 @@ Lacks: `--strip-ansi`, `--binary`, `--squeeze-blank`/`--squeeze-limit`
 (`-s` is an unknown option there), `--theme-dark`/`--theme-light`,
 `--set-terminal-title`, `--completion`; negative line-ranges fail; builtin
 pager not present; 173 languages / 24 themes. Same: piped suppression rules,
-rc classes, unknown-language piped tolerance, raw binary passthrough.
+rc classes, raw binary passthrough; 0.26.1 additionally kept the
+unknown-language piped tolerance that 0.27.0 removed (hard error, above).
 
 Related skills in this repository: `fd` (finding the files to run bat on),
 `hyperfine` (benchmarking the pager decision), `gron` (JSON inspection),
