@@ -427,7 +427,7 @@ PGA=$TMP/ca; PGB=$TMP/cb
 trap 'for d in "$PGA" "$PGB"; do pg_ctl -D "$d" stop -m immediate >/dev/null 2>&1 || true; done; rm -rf "$TMP"' EXIT
 initdb -D "$PGA" -A trust -U bootadmin_a >/dev/null
 pg_ctl -D "$PGA" -l "$TMP/ca.log" -o "-p 5655 -k $SOCK -c listen_addresses=''" -w start >/dev/null
-psql -X -h "$SOCK" -p 5655 -U bootadmin_a -v ON_ERROR_STOP=1 -Atc 'CREATE ROLE r_pw LOGIN PASSWORD 'pw_r5'' >/dev/null
+psql -X -h "$SOCK" -p 5655 -U bootadmin_a -v ON_ERROR_STOP=1 -c "CREATE ROLE r_pw LOGIN PASSWORD 'pw_r5'" >/dev/null
 psql -X -h "$SOCK" -p 5655 -U bootadmin_a -v ON_ERROR_STOP=1 -Atc 'CREATE ROLE r_cfg LOGIN' >/dev/null
 psql -X -h "$SOCK" -p 5655 -U bootadmin_a -v ON_ERROR_STOP=1 \
   -c "CREATE DATABASE app1 OWNER r_cfg" >/dev/null
@@ -439,7 +439,7 @@ pg_dumpall -h "$SOCK" -p 5655 -U bootadmin_a --no-tablespaces > "$TMP/port.sql"
 initdb -D "$PGB" -A trust -U bootadmin_b >/dev/null
 pg_ctl -D "$PGB" -l "$TMP/cb.log" -o "-p 5656 -k $SOCK -c listen_addresses=''" -w start >/dev/null
 psql -X -h "$SOCK" -p 5656 -U bootadmin_b -v ON_ERROR_STOP=1 -f "$TMP/port.sql" > /dev/null
-ROWS=$(psql -X -h "$SOCK" -p 5656 -U bootadmin_b -Atc 'SELECT count(*) FROM app1.t1')
+ROWS=$(psql -X -h "$SOCK" -p 5656 -U bootadmin_b -d app1 -Atc 'SELECT count(*) FROM t1')
 echo "rows=$ROWS (want rows=3)"; [ "$ROWS" = 3 ]
 TB=$(psql -X -h "$SOCK" -p 5656 -U bootadmin_b -Atc 'SELECT count(*) FROM pg_tablespace')
 echo "tablespaces=$TB (want tablespaces=2)"; [ "$TB" = 2 ]
