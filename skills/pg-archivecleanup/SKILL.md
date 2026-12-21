@@ -359,7 +359,7 @@ TMP=$(mktemp -d /tmp/pac_r6_XXXXXX); trap 'rm -rf "$TMP"' EXIT
 command -v pg_archivecleanup >/dev/null 2>&1 || { echo 'FAIL: run R1 first or install the server package'; exit 1; }
 A=$TMP/arch; mkdir -p "$A"
 touch "$A/000000010000000000000001" "$A/000000010000000000000009"
-pg_archivecleanup "$A" 000000010000000000000005 -d 2> "$TMP/dbg.log"
+pg_archivecleanup "$A" 000000010000000000000005 -d -n 2> "$TMP/dbg.log"
 grep -qF 'keeping WAL file' "$TMP/dbg.log" || { echo 'FAIL: trailing -d not honored'; exit 1; }
 echo "trailing_d=1 (want trailing_d=1)"
 RC=0; pg_archivecleanup "$A" 000000010000000000000005 extra --help >/dev/null 2>&1 || RC=$?
@@ -372,7 +372,8 @@ pg_archivecleanup "$A" 000000010000000000000005 -n >/dev/null 2>&1
 LEFT=$(ls "$A" | wc -l); echo "still_all=$LEFT (want still_all=2)"; [ "$LEFT" = 2 ]
 ```
 
-Expected: rc 0 — a trailing `-d` is honored (getopt permutes), a `--help`
+Expected: rc 0 — a trailing `-d -n` pair is honored (getopt permutes, and the
+dry run keeps the debug header on stderr), a `--help`
 arriving after positionals is rejected with rc 2 (help only counts as the
 first argument), three positionals are refused, an unknown short flag dies
 with getopt's `invalid option -- 'z'` at rc 2, and the final `-n` still
