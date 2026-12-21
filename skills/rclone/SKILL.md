@@ -1,7 +1,7 @@
 ---
 name: rclone
-version: 1.0.0
-description: "Use when an agent must copy, sync or mirror files in bulk - locally or to dozens of cloud storages - with one static binary: zero-config local paths, sync's delete doctrine with --backup-dir safety, the fixed include-before-exclude filter order (--filter files keep file order), the three symlink behaviors, exit codes 0-11, and hashsum --checkfile release verification. Measured live on the official v1.76.0 release binary."
+version: 1.1.0
+description: "Use when an agent must copy, sync or mirror files in bulk - locally or to dozens of cloud storages - with one static binary: zero-config local paths, sync's delete doctrine with --backup-dir safety, the fixed include-before-exclude filter order (--filter files keep file order), the three symlink behaviors, exit codes 0-11, and hashsum --checkfile release verification. Measured live on the official v1.76.1 release binary."
 ---
 
 # rclone — copy, sync, mirror in one static binary
@@ -9,24 +9,25 @@ description: "Use when an agent must copy, sync or mirror files in bulk - locall
 `rclone` moves trees between local directories and dozens of cloud storages with
 one command surface. This skill covers the part agents actually automate: local
 `copy`/`sync`/`move`/`check`/`hashsum` plus the flags that silently change
-semantics. Every claim below was measured on `rclone v1.76.0` (official
+semantics. Every claim below was measured on `rclone v1.76.1` (official
 linux-amd64 binary, sha256-verified against the release `SHA256SUMS`) unless a
 line says otherwise.
 
 ## Install the official release, not the distro package
 
 The distro packages trail upstream badly. On an Ubuntu 24.04 machine the apt
-candidate was `1.60.1+dfsg-3ubuntu0.24.04.6` while upstream was `v1.76.0`
-(2026-11-06); Debian's `dfsg` repack also differs from the official binary.
-conda-forge carries `rclone` `1.76.0` (linux-64, current) — use either the
+candidate was `1.60.1+dfsg-3ubuntu0.24.04.6` while upstream was `v1.76.1`
+(2026-12-09); Debian's `dfsg` repack also differs from the official binary.
+conda-forge builds lag the pin too (its 1.76.x may not match this release) —
+use either the
 official release asset or conda, and prefer the release binary in scripts.
 
 Upstream ships a `SHA256SUMS` sidecar covering every release asset, and the
 GitHub API additionally exposes a per-asset `digest` field, so verify both ways:
 
 ```bash
-want=rclone-v1.76.0-linux-amd64.deb
-base=https://github.com/rclone/rclone/releases/download/v1.76.0
+want=rclone-v1.76.1-linux-amd64.deb
+base=https://github.com/rclone/rclone/releases/download/v1.76.1
 curl -sLO "$base/$want" && curl -sLO "$base/SHA256SUMS"
 grep "  $want\$" SHA256SUMS | sha256sum -c -
 ```
@@ -36,15 +37,15 @@ grep "  $want\$" SHA256SUMS | sha256sum -c -
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-want=rclone-v1.76.0-linux-amd64.deb
-base=https://github.com/rclone/rclone/releases/download/v1.76.0
+want=rclone-v1.76.1-linux-amd64.deb
+base=https://github.com/rclone/rclone/releases/download/v1.76.1
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 curl -sLO "$base/$want" && curl -sLO "$base/SHA256SUMS"
 grep "  $want\$" SHA256SUMS | sha256sum -c -
 dpkg-deb -x "$want" "$tmp/root"
-"$tmp/root/usr/bin/rclone" version 2>/dev/null | head -1 | grep -q "^rclone v1.76.0$"
-echo "verified rclone v1.76.0 extracted to $tmp/root/usr/bin"
+"$tmp/root/usr/bin/rclone" version 2>/dev/null | head -1 | grep -q "^rclone v1.76.1$"
+echo "verified rclone v1.76.1 extracted to $tmp/root/usr/bin"
 ```
 
 Official builds carry `rclone selfupdate` (measured present on the `.deb`);
@@ -318,7 +319,20 @@ sync as needing its own recovery plan, and prefer scripted `sync` +
   debug dumps that make a run explainable.
 - `rclone --log-file <file> --log-level INFO` redirects logs off stderr.
 
-Version-stamp honesty: flags and behaviors here are pinned to `v1.76.0`
-(released 2026-11-06; conda-forge `1.76.0` matches). Before relying on the
+Version-stamp honesty: flags and behaviors here are pinned to `v1.76.1`
+(released 2026-12-09; conda-forge may lag). Before relying on the
 older-release-specific lines (`--checksum` boolean shape, `--dump filters`
 output, `bisync` wording), re-measure on the binary actually installed.
+
+Release deltas, 1.76.0 → 1.76.1: a security-patch release — the `rc` server
+now refuses unauthenticated plain-HTTP requests whose `Host` is not an
+IP/localhost name (DNS-rebinding hardening, `--rc-allow-host` to widen),
+cross-origin browser POSTs are refused unless `--rc-allow-origin` matches,
+and `--rc-serve` always refuses inline remotes and connection-string
+parameters (this replaces the CVE-2026-49980 rule where authentication or
+`--rc-no-auth` allowed anything on the serve path). gitannex special remotes
+may only use config-file remote names, ftp gains `--ftp-trust-pasv-ip`
+(needed for Scaleway Dedibox-style servers whose PASV data host differs), and
+the toolchain moved to go1.27.5 for several net/http CVEs. None of the local
+`copy`/`sync`/`move`/`check`/`hashsum` semantics pinned by this skill changed,
+and every recipe block below re-ran green against the v1.76.1 binary.
