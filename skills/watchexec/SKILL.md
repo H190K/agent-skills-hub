@@ -1,7 +1,7 @@
 ---
 name: watchexec
-version: 1.0.0
-description: "Use when a build, test, lint, reload or sync loop should rerun on file changes — watchexec instead of hand-rolled sleep/poll loops — or when a script must react to filesystem events. Includes the default-shell join trap that silently rewrites sh -c commands, the self-trigger loop from commands writing into the watched tree, per-mode busy behavior, the ignore-discovery matrix, the measured JSON event schema and the exit taxonomy. Measured live on the official 2.8.0 binary."
+version: 1.1.0
+description: "Use when a build, test, lint, reload or sync loop should rerun on file changes — watchexec instead of hand-rolled sleep/poll loops — or when a script must react to filesystem events. Includes the default-shell join trap that rewrites sh -c commands, the self-trigger loop from commands writing into the watched tree, per-mode busy behavior, the ignore-discovery matrix, the measured JSON event schema, exit taxonomy. Measured on the official 2.9.1 binary, 2.8.0 delta re-verified."
 ---
 
 # watchexec — run commands on file changes, with the traps measured
@@ -9,8 +9,10 @@ description: "Use when a build, test, lint, reload or sync loop should rerun on 
 watchexec (watchexec/watchexec, Apache-2.0; the `watchexec-cli` crate, authors
 Félix Saparelli and Matt Green) recursively watches paths and executes a
 command when events pass its filters. Everything below was measured on the
-**official 2.8.0 release binary** (`watchexec-2.8.0-x86_64-unknown-linux-gnu.tar.xz`,
-sha256-verified against the release's `SHA256SUMS`).
+**official 2.9.1 release binary** (`watchexec-2.9.1-x86_64-unknown-linux-gnu.tar.xz`,
+sha256-verified against the release's `SHA256SUMS`), after the whole 17-probe
+battery below was re-run unchanged from its 2.8.0 baseline; the 2.9.x deltas
+(`--initial-events`, the ignore-file syntax doctrine) are flagged inline.
 
 ## Install and verify
 
@@ -21,8 +23,9 @@ sha256-verified against the release's `SHA256SUMS`).
 - Cross-check that matters: the conda-forge 2.8.0 build carries a **byte-identical
   `--help` (851 lines) and `--completions bash`** (md5-equal to the release
   binary; only the embedded build commit hash differs).
-- `watchexec --version` prints `watchexec 2.8.0 (<commit> <date>) +pid1` plus
-  the commit-date/build-date/features lines.
+- `watchexec --version` prints `watchexec 2.9.1 (<commit> <date>) +pid1` plus
+  the commit-date/build-date/features lines (measured: `2987087c 2026-12-10`,
+  build date `2026-12-12`, features `default,pid1`).
 
 ## Core loop
 
@@ -121,6 +124,14 @@ case-insensitively), `--stop-timeout` (default 10 s, `0` force-kills at once),
 - Project-local files are honored **even outside a git repository**:
   a `.ignore` file in a non-git directory kept its target quiet (measured); a
   project `.gitignore` did the same when git was present.
+- **Syntax doctrine sharpened in 2.9.x**: per the help, all such files are
+  read **as Git ignore syntax, whichever tool they belong to** — Mercurial
+  `syntax:` lines and regular expressions, Darcs regexes and Fossil's
+  comma-separated globs will **not** match as they would inside their own
+  tools. The workarounds are `--no-vcs-ignore` plus a `--ignore-file`. For
+  directory ignores, the help now distinguishes `/target/` (directory and
+  contents) from `/target/**` (contents only, so events for the directory
+  itself still pass).
 - Overrides: `--no-vcs-ignore` restarts the ignored files (measured trigger
   came through), `--no-project-ignore`, `--no-global-ignore`,
   `--ignore-nothing` (both discovery and defaults off),
@@ -132,6 +143,18 @@ case-insensitively), `--stop-timeout` (default 10 s, `0` force-kills at once),
 
 `--emit-events-to` picks where the triggering event batch is delivered
 (default `none`):
+
+- **2.9.x addition — `--initial-events <KIND>`**: emits a best-effort startup
+  snapshot of the watched tree as synthetic `create` events. Only `create` is
+  a valid kind today (an invalid kind is a clap exit-2 refusal with the
+  `possible values` list). Measured with `--only-emit-events`: the snapshot
+  arrives as one `Create(Any)` line per existing path — the touched directory
+  first, then its files — and an **empty** `full` distinction matters: real
+  write events carry `Create(File)`, snapshot lines carry `Create(Any)`, so
+  filter programs can tell them apart via `.tags[].full`. Per the help, the
+  snapshot is best-effort (not atomic), and initial events **do not trigger
+  commands** nor pass through filters/debouncing — with `--postpone` they
+  accompany the first normal emission instead of the startup run.
 
 - `stdio` — text lines to the command's stdin, one per path, prefixed
   `create:`/`remove:`/`rename:`/`modify:`/`other:` (measured line:
@@ -264,11 +287,22 @@ it runs from automation — an unbounded watcher never exits by itself.
 
 ## Provenance and divergences
 
-- All behavior measured on the official 2.8.0 release binary, sha256-verified
-  against the release's `SHA256SUMS`. Conda-forge's 2.8.0 build matched the
-  release binary md5-for-md5 on `--help` and the bash completions, and probes
-  of message shapes, both parse conflicts, `--exit-on-error` propagation, the
-  `--clear` pipe trap and the unitless warning came back identical.
+- All behavior measured on the official 2.9.1 release binary, sha256-verified
+  against the release's `SHA256SUMS` (`2987087c`, built 2026-12-12); the
+  whole verify block below was first written against 2.8.0 and re-ran
+  **unchanged** on 2.9.1, so every pinned claim survives the 2.8 → 2.9 delta.
+  Conda-forge's 2.8.0 build matched that release binary md5-for-md5 on
+  `--help` and the bash completions, and probes of message shapes, both parse
+  conflicts, `--exit-on-error` propagation, the `--clear` pipe trap and the
+  unitless warning came back identical (the same warning is still printed on
+  2.9.1, measured).
+- The 2.8.0 → 2.9.1 `--help` diff is four items: the new
+  `--initial-events <KIND>` snapshot flag (measured above), the ignore-file
+  syntax doctrine note (all ignore files now read as Git syntax), a
+  `/target/` vs `/target/**` directory-ignore guidance line, and a
+  Windows-only clarification that a `group` finish waits for every Job Object
+  process (`session` too). No pinned flag was removed or re-armed between the
+  two versions.
 - Older conda builds probed for the divergence row: 2.1.1 and 2.2.0 (late
   2024) lack `-I`/`--interactive`, `--timeout`, `--socket`, `--quote` and the
   `--force-poll` alias, and both **refuse `--only-emit-events` and
@@ -333,5 +367,10 @@ esc=$(timeout 2 "$bin" -c --color=never -w /dev/null -n -- true </dev/null 2>/de
 # unitless debounce warns, span form is silent
 (timeout 2 "$bin" -d 50 -w /dev/null -q -n -- true </dev/null 2>&1 || true) | grep -F 'deprecated' >/dev/null
 (timeout 2 "$bin" -d 50ms -w /dev/null -q -n -- true </dev/null 2>&1 || true) | grep -F 'deprecated' >/dev/null && { echo 'FAIL: span debounce must be silent'; exit 1; } || true
+# 2.9.x: --initial-events takes only 'create'; other kinds are clap exit 2
+rc=0; timeout 2 "$bin" --initial-events create -w /dev/null -q -n -- true </dev/null >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 124 ] || { echo "FAIL: initial-events create should keep running (timeout), got $rc"; exit 1; }
+rc=0; "$bin" --initial-events bogus -n -- true </dev/null >/dev/null 2>&1 || rc=$?
+[ "$rc" -eq 2 ] || { echo "FAIL: initial-events bogus kind should be exit 2, got $rc"; exit 1; }
 echo watchexec-verified
 ```
