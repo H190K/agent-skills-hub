@@ -93,7 +93,7 @@ Some skills originate from other authors. Their original attribution is preserve
 | `test-driven-development` | 1.0.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `tokei` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against tokei 15.0.0, cross-checked on 14.0.0 and 13.0.0 conda-forge builds; upstream dual MIT OR Apache-2.0, holder "Erin Power" from LICENCE-MIT) | MIT |
 | `trace-mcp` | 2.0.1 | Hasan Albehadili (h190k; original — behavior verified live against trace-mcp 3.44.14; upstream Nikolai Vysotskyi/trace-mcp, MIT) | MIT |
-| `typos` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against typos-cli 1.51.1) | MIT |
+| `typos` | 1.1.0 | Hasan Albehadili (h190k; original — behavior verified live against typos-cli 1.51.1, differential re-measured and parity-verified on the 1.53.0 binary) | MIT |
 | `using-git-worktrees` | 1.0.0 | obra/superpowers (Jesse Vincent) | MIT |
 | `uv` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against PyPI uv 0.13.13 (0.13.10 → 0.13.13 measured unchanged); upstream Astral Software Inc./uv, dual MIT OR Apache-2.0, holder "Copyright (c) 2025 Astral Software Inc." from LICENSE-MIT) | MIT |
 | `vacuumdb` | 1.0.0 | Hasan Albehadili (h190k; original — behavior verified live against the vacuumdb (PostgreSQL) 16.16 distro toolchain on Ubuntu noble with a scratch trust-auth 16.16 cluster, packages postgresql-client-16 / postgresql-16 / libpq5 16.16-0ubuntu0.24.04.1; upstream PostgreSQL License, holder "Portions Copyright (c) 1996-2023, PostgreSQL Global Development Group" per the embedded text in the distro psql binary; skill text is original) | MIT |

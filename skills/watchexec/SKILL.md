@@ -1,7 +1,7 @@
 ---
 name: watchexec
 version: 1.1.0
-description: "Use when a build, test, lint, reload or sync loop should rerun on file changes — watchexec instead of hand-rolled sleep/poll loops — or when a script must react to filesystem events. Includes the default-shell join trap that silently rewrites sh -c commands, the self-trigger loop from commands writing into the watched tree, per-mode busy behavior, the ignore-discovery matrix, the measured JSON event schema and the exit taxonomy. Measured on the official 2.9.1 binary with the 2.8.0 delta re-verified."
+description: "Use when a build, test, lint, reload or sync loop should rerun on file changes — watchexec instead of hand-rolled sleep/poll loops — or when a script must react to filesystem events. Includes the default-shell join trap that rewrites sh -c commands, the self-trigger loop from commands writing into the watched tree, per-mode busy behavior, the ignore-discovery matrix, the measured JSON event schema, exit taxonomy. Measured on the official 2.9.1 binary, 2.8.0 delta re-verified."
 ---
 
 # watchexec — run commands on file changes, with the traps measured

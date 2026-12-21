@@ -1,7 +1,7 @@
 ---
 name: typos
-description: Use when spell-checking a codebase before commit or in CI — typos in identifiers, strings, comments, filenames or docs; configuring per-word or pattern-based ignore rules; a spelling gate exiting unexpectedly; or auto-fixing misspellings across a repo. Covers typos-cli 1.51.1 — install, exit codes 0/2/64/78, -w renames files, config keys, output formats. All behaviors measured live.
-version: 1.0.0
+description: Use when spell-checking a codebase before commit or in CI — typos in identifiers, strings, comments, filenames or docs; configuring per-word or pattern-based ignore rules; a spelling gate exiting unexpectedly; or auto-fixing misspellings across a repo. Covers typos-cli 1.53.0 — install, exit codes 0/2/64/78, -w renames files, config keys, output formats. All behaviors measured live.
+version: 1.1.0
 author: H190K
 license: MIT
 platforms: [linux, macos, windows]
@@ -13,7 +13,7 @@ platforms: [linux, macos, windows]
 the `typos-cli` package) is a single static Rust binary that spell-checks identifiers, strings,
 comments, doc text and even **file names** against a dictionary of common misspellings, proposes
 case-matched corrections, and can rewrite files in place. Every behavior below was measured live
-against typos-cli 1.51.1 on Linux; flag names are quoted from `typos --help`. This skill is
+against typos-cli 1.53.0 on Linux; flag names are quoted from `typos --help`. This skill is
 original text written from the binary; the dictionary and checks belong to upstream.
 
 ## Install
@@ -23,16 +23,18 @@ Pin a release tarball. Known asset scheme for the prebuilt binaries — note the
 returns `Not Found`):
 
 ```bash
-curl -sSfL -o typos.tgz \
-  https://github.com/crate-ci/typos/releases/download/v1.51.1/typos-v1.51.1-x86_64-unknown-linux-musl.tar.gz
-tar xzf typos.tgz && ./typos --version   # typos-cli 1.51.1
+d=$(mktemp -d)
+curl -sSfL -o "$d/typos.tgz" \
+  https://github.com/crate-ci/typos/releases/download/v1.53.0/typos-v1.53.0-x86_64-unknown-linux-musl.tar.gz
+tar xzf "$d/typos.tgz" -C "$d" && "$d/typos" --version   # typos-cli 1.53.0
 ```
 
 Other verified package sources, all at 1.51.1 at the time of writing:
 
 ```bash
-cargo install typos-cli        # crates.io package is typos-cli (the binary is `typos`)
-brew install typos-cli         # Homebrew formula name, homebrew-core
+# crates.io package is typos-cli (the binary is `typos`); Homebrew formula name, homebrew-core
+if command -v cargo >/dev/null; then cargo install typos-cli; else echo 'skip: cargo not present'; fi
+if command -v brew >/dev/null; then brew install typos-cli; else echo 'skip: brew not present'; fi
 ```
 
 aarch64 linux / macOS / windows assets follow the same `typos-v<ver>-<target>` scheme
@@ -126,10 +128,15 @@ Config is TOML, discovered per directory in a **fixed order — first match wins
 verified by mapping the same typo to a different correction and reading the winner):
 
 ```text
-typos.toml  >  _typos.toml  >  .typos.toml  >  .github/typos.toml
+typos.toml  >  _typos.toml  >  .typos.toml
 ```
 
 Discovery walks up: a config in a repo's root applied while scanning from a subdirectory cwd.
+`.github/typos.toml` is **not auto-discovered**: measured inert on typos-cli 1.51.1 *and* 1.53.0
+(binaries differential-verified — plain directory, committed repo root, `--hidden`), and the
+upstream source's discovery list carries exactly those three names; it only loads via an explicit
+`-c .github/typos.toml`. The `.github/` name is where the official GitHub Action keeps its own
+config surface — for a CLI default, use a repo-root `typos.toml`.
 `-c custom.toml` points at an explicit file; `--isolated` ignores implicit config files
 entirely. `typos --dump-config -` prints the *effective* configuration (merged defaults + CLI +
 config, `-` for stdout) — run this after upgrading: the key surface has been renamed across
@@ -219,7 +226,7 @@ typo detection as dictionary-dependent, not guaranteed.
 ## Continuous integration
 
 Upstream ships an official GitHub Action at the same repo (`crate-ci/typos`, tagged
-`v1.51.1`), reading `files`, `extend_identifiers`, `extend_words`, `isolated`,
+`v1.53.0`), reading `files`, `extend_identifiers`, `extend_words`, `isolated`,
 `write_changes` inputs. For any CI runner, the minimal gate is:
 
 ```bash

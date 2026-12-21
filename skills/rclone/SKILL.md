@@ -28,6 +28,7 @@ GitHub API additionally exposes a per-asset `digest` field, so verify both ways:
 ```bash
 want=rclone-v1.76.1-linux-amd64.deb
 base=https://github.com/rclone/rclone/releases/download/v1.76.1
+d=$(mktemp -d) && cd "$d"
 curl -sLO "$base/$want" && curl -sLO "$base/SHA256SUMS"
 grep "  $want\$" SHA256SUMS | sha256sum -c -
 ```
