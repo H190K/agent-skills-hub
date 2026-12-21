@@ -152,10 +152,12 @@ backups, feed the tool the segment you know you can rebuild from — e.g. the
 segment of your latest backup's label:
 
 ```bash
-LABEL=$(ls /var/backups/wal-archive | grep -E '\.backup$' | sort | tail -1)
+ARCH=${WAL_ARCHIVE:-/var/backups/wal-archive}
+[ -d "$ARCH" ] || { echo "skip: no archive at $ARCH"; exit 0; }
+LABEL=$(ls "$ARCH" | grep -E '\.backup$' | sort | tail -1)
 # the label's segment prefix becomes the keep point; the label file itself is never deleted
-pg_archivecleanup -n /var/backups/wal-archive "$LABEL" || true
-pg_archivecleanup /var/backups/wal-archive "$LABEL"
+pg_archivecleanup -n "$ARCH" "$LABEL" || true
+pg_archivecleanup "$ARCH" "$LABEL"
 ```
 
 Run `-n` first in cron and diff the list, or log rc: the exit band says rc 1
@@ -164,7 +166,9 @@ problem worth paging on. As a belt-and-braces cleanup, sweep any
 `…*.done`/`…*.partial` sidecars by passing their extension:
 
 ```bash
-pg_archivecleanup -x .done -n /var/backups/wal-archive 0000000100000000000000FF
+ARCH=${WAL_ARCHIVE:-/var/backups/wal-archive}
+[ -d "$ARCH" ] || { echo "skip: no archive at $ARCH"; exit 0; }
+pg_archivecleanup -x .done -n "$ARCH" 0000000100000000000000FF
 ```
 
 (Far-future keep points sweep everything eligible in the directory; the
