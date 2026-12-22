@@ -229,11 +229,13 @@ D=$(mktemp -d /tmp/ptf_sig_XXXXXX); trap 'rm -rf "$D"' EXIT
 cd "$D"
 pg_test_fsync -s 2 >/dev/null 2>&1 &
 PID=$!
-sleep 0.9; kill -TERM "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null
-echo "term_rc=$? file_left=$(ls "$D" | wc -l) (want term_rc=1 file_left=0)"
+sleep 0.9; kill -TERM "$PID" 2>/dev/null || true
+RC=0; wait "$PID" 2>/dev/null || RC=$?
+echo "term_rc=$RC file_left=$(ls "$D" | wc -l) (want term_rc=1 file_left=0)"
 pg_test_fsync -s 5 >/dev/null 2>&1 &
 PID=$!
-sleep 1.2; kill -KILL "$PID" 2>/dev/null || true; wait "$PID" 2>/dev/null
+sleep 1.2; kill -KILL "$PID" 2>/dev/null || true
+RC=0; wait "$PID" 2>/dev/null || RC=$?
 LEFT=$(ls "$D" | head -1); SZ=$(stat -c %s "$LEFT" 2>/dev/null || echo 0)
 echo "kill_left=$SZ (want kill_left=16777216)"
 rm -f "$D"/pg_test_fsync.out
