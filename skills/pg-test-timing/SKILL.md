@@ -219,11 +219,12 @@ echo "$V (want pg_test_timing (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1)
 
 ```bash
 set -e
-A=$(pg_test_timing -d abc 2>&1); B=$(pg_test_fsync -s abc 2>&1 || true)
+A=$(pg_test_timing -d abc 2>&1 || true)
+B=$(pg_test_fsync -s abc 2>&1 || true)
 echo "$A" | head -1  # pg_test_timing: invalid argument for option --duration
 echo "$B" | head -1  # pg_test_fsync: error: invalid argument for option --secs-per-test
-echo "$A" | grep -c ': error:' || echo "timing: no :error: framing (want 0)"
-echo "$B" | grep -c ': error:' || echo "fsync: :error: framing (want 1)"
+NF=$(echo "$A" | grep -c ': error:' || true); echo "timing_error_framing=$NF (want timing_error_framing=0)"
+NH=$(echo "$B" | grep -c ': error:' || true); echo "fsync_error_framing=$NH (want fsync_error_framing=1)"
 ```
 
 **R5 — clocksource correlation and the time-warp guard:**
@@ -253,15 +254,15 @@ handling means a kill leaves nothing behind.
 ```bash
 set -e
 pg_test_timing -d 1 > t.txt
-ROWS=$(awk '/Histogram of timing durations:/,EOF' t.txt | awk 'NR>1 {print $1}')
+ROWS=$(awk '/Histogram of timing durations:/,EOF' t.txt | awk 'NR>2 {print $1}')
 EXP=1; OK=yes
 for r in $ROWS; do
   [ "$r" -eq "$EXP" ] || OK=no; EXP=$((EXP*2))
 done
 echo "contiguous=$OK (want yes; zero-count buckets must still print)"
-SUM=$(awk '/Histogram of timing durations:/,EOF' t.txt | awk 'NR>1 {s+=$3} END {print s}')
+SUM=$(awk '/Histogram of timing durations:/,EOF' t.txt | awk 'NR>2 {s+=$3} END {print s}')
 echo "sum=$SUM (want the run's loop count, matches implied per-loop above)"
-ZEROS=$(awk '/Histogram of timing durations:/,EOF' t.txt | awk 'NR>1 && $3==0 {n++} END {print n+0}')
+ZEROS=$(awk '/Histogram of timing durations:/,EOF' t.txt | awk 'NR>2 && $3==0 {n++} END {print n+0}')
 echo "zero_buckets=$ZEROS (want >=0: they are printed, not skipped)"
 ```
 

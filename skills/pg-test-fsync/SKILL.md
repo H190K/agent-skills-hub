@@ -79,13 +79,19 @@ compare skills when scripting against both.
 ## The argument band
 
 ```bash
-set -e; BIN=pg_test_fsync; RC=0
-$BIN -s 0 2>&1 | head -1   # pg_test_fsync: error: --secs-per-test must be in range 1..4294967295
-$BIN -s abc 2>&1 | head -1 # invalid argument for option --secs-per-test
-$BIN -s -1 2>&1 | head -1  # also invalid: strtoul wraps -1, the unsigned compare catches it
-$BIN -s 1.5 2>&1 | head -1 # a fraction is not a parse success
-$BIN --bogus 2>/dev/null; [ $? -eq 1 ] && echo "rc1 (want rc1)"
-$BIN --version >/dev/null   && echo "rc0 (want rc0)"
+set -e; B=pg_test_fsync
+probe() { RC=0; $B "$@" >/dev/null 2>err || RC=$?; echo "rc=$RC (want $2) | $(head -1 err | sed 's/^pg_test_fsync: //')"; }
+V=$(mktemp -d /tmp/ptf_args_XXXXXX); trap 'rm -rf "$V"' EXIT; cd "$V"
+probe "-s 0"          "1"   # --secs-per-test must be in range 1..4294967295 (no hint line)
+probe "-s abc"        "1"   # invalid argument for option --secs-per-test
+probe "-s -1"         "1"   # also invalid: strtoul wraps -1, the unsigned compare catches it
+probe "-s 1.5"        "1"   # a fraction is not a parse success
+probe "-x"            "1"   # invalid option -- 'x' + hint line
+probe "foo"           "1"   # too many command-line arguments (first is "foo")
+RC=0; $B -V >/dev/null || RC=$?; echo "version_rc=$RC (want version_rc=0)"
+V=$($B -V); echo "$V (want version contains 16.16)"
+RC=0; $B --help >/dev/null || RC=$?; echo "help_rc=$RC (want help_rc=0)"
+RC=0; $B -s 1 --help >/dev/null || RC=$?; echo "late_help_rc=$RC (want late_help_rc=1)"
 ```
 
 - **`-f FILENAME` / `--filename=`** — the test file, default `./pg_test_fsync.out`
@@ -300,8 +306,8 @@ echo "$V (want pg_test_fsync (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1))
 ```bash
 set -e
 D=$(mktemp -d /tmp/ptf_r5_XXXXXX); trap 'rm -rf "$D"' EXIT
-mkdir -p "$D/no-dir"; RC=0; pg_test_fsync -f "$D/no-dir/x.out" 2>"$D/e1" || RC=$?
-echo "rc=$RC (want 1): $(head -1 "$D/e1")"
+RC=0; pg_test_fsync -f "$D/absent-dir/x.out" 2>"$D/e1" || RC=$?
+echo "rc=$RC (want 1): $(head -1 "$D/e1")"   # parent left un-created on purpose
 mkdir -p "$D/sub"; RC=0; pg_test_fsync -f "$D/sub" 2>"$D/e2" || RC=$?
 echo "rc=$RC (want 1): $(head -1 "$D/e2")"
 touch "$D/locked.out"; chmod 000 "$D/locked.out"
