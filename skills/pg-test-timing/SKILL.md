@@ -201,7 +201,7 @@ minors):
 
 ```bash
 set -e
-probe() { RC=0; pg_test_timing "$@" >/dev/null 2>&1 || RC=$?; printf 'args=%s rc=%s (want rc=%s)\n' "$1" "$RC" "$2"; }
+probe() { A="$1"; W="$2"; RC=0; pg_test_timing $A >/dev/null 2>&1 || RC=$?; printf 'args=%s rc=%s (want rc=%s)\n' "$A" "$RC" "$W"; }
 probe "-d 0"           "1"
 probe "-d abc"         "1"
 probe "-d -1"          "1"

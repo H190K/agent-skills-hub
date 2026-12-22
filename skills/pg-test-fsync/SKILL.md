@@ -290,7 +290,7 @@ minors — a regression here is a packaging bug, not a silent feature change):
 
 ```bash
 set -e
-probe() { RC=0; pg_test_fsync "$@" >/dev/null 2>&1 || RC=$?; printf 'args=%s rc=%s (want rc=%s)\n' "$1" "$RC" "$2"; }
+probe() { A="$1"; W="$2"; RC=0; pg_test_fsync $A >/dev/null 2>&1 || RC=$?; printf 'args=%s rc=%s (want rc=%s)\n' "$A" "$RC" "$W"; }
 probe "-s 0"          "1"
 probe "-s abc"        "1"
 probe "-s 1 --help"   "1"   # help is argv[1]-only; here getopt errors instead
