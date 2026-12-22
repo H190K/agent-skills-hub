@@ -290,7 +290,7 @@ minors — a regression here is a packaging bug, not a silent feature change):
 
 ```bash
 set -e
-probe() { RC=0; pg_test_fsync "$@" >/dev/null 2>&1 || RC=$?; echo "rc=$RC (want $2) args=($1)"; }
+probe() { RC=0; pg_test_fsync "$@" >/dev/null 2>&1 || RC=$?; printf 'args=%s rc=%s (want rc=%s)\n' "$1" "$RC" "$2"; }
 probe "-s 0"          "1"
 probe "-s abc"        "1"
 probe "-s 1 --help"   "1"   # help is argv[1]-only; here getopt errors instead
@@ -298,7 +298,8 @@ probe "foo"           "1"   # positionals are refused
 probe "-x"            "1"   # unknown short flag
 probe "--version"     "0"
 V=$(pg_test_fsync -V)
-echo "$V (want pg_test_fsync (PostgreSQL) 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1))"
+case "$V" in *"16.16-0ubuntu0.24.04.1"*) VM=0;; *) VM=1;; esac
+echo "version_match=$VM (want version_match=0)"
 ```
 
 **R5 — the `-f` failure matrix** — the errno text is the diagnostic:
