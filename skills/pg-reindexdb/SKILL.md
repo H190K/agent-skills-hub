@@ -2,7 +2,7 @@
 name: pg-reindexdb
 version: 1.0.0
 author: Hasan Albehadili
-description: "Use when an index bloated or corruption-prone and you want REINDEX driven from the shell - reindexdb runs five scopes (DATABASE covers user relations plus information_schema and toast but never pg_catalog, SYSTEM is catalogs only), -S schema names are appended raw so spaces or case must be pre-quoted unless you go parallel with -j, --tablespace relocates every rebuilt index, --concurrently works everywhere except -s, and every real failure surfaces as processing-of-database at rc 1. Measured live on 16.16."
+description: "Use when an index bloated and you want REINDEX driven from the shell - reindexdb runs five scopes (DATABASE covers user relations plus information_schema and toast but never pg_catalog, SYSTEM is catalogs only), -S schema names are appended raw so spaces or case must be pre-quoted unless you go parallel with -j, --tablespace relocates every rebuilt index, --concurrently works everywhere except -s, and every real failure surfaces as processing-of-database at rc 1. Measured live on 16.16."
 platforms: [linux, macos, windows]
 ---
 
