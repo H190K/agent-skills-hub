@@ -209,7 +209,11 @@ initdb --auth=trust -U probe -D /tmp/clstr_all_data >/dev/null
   -o "-p 5653 -k $SOCK -c listen_addresses=''" start >/dev/null
 sleep 1
 PSQL="psql -qX -h $SOCK -p 5653 -U probe -d postgres"
-$PSQL -c "CREATE DATABASE d1; CREATE DATABASE d2; CREATE ROLE app LOGIN" >/dev/null
+$PSQL -c "CREATE DATABASE d1" >/dev/null
+$PSQL -c "CREATE DATABASE d2" >/dev/null
+$PSQL -c "CREATE ROLE app LOGIN" >/dev/null
+$PSQL -d d1 -c "CREATE TABLE s (i int); CREATE INDEX s_i ON s(i)" >/dev/null
+$PSQL -d d1 -c "ALTER TABLE s CLUSTER ON s_i" >/dev/null
 HEADERS=$(clusterdb -h "$SOCK" -p 5653 -U probe -a | grep -c 'clustering database')
 echo "headers-connallowed=$HEADERS (want 4)"
 QUIET=$(clusterdb -h "$SOCK" -p 5653 -U probe -a -q | grep -c 'clustering database' || true)

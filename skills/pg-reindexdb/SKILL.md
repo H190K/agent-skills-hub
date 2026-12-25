@@ -185,13 +185,13 @@ reindexdb -h "$SOCK" -p 5654 -U probe -d d1 -e | grep -F "REINDEX DATABASE d1;"
 echo "bare-command=ok"
 CATINFO=$(psql -qX -h "$SOCK" -p 5654 -U probe -d d1 -c "REINDEX (VERBOSE) DATABASE d1" 2>&1 | \
   grep -cE 'table "information_schema\.' )
-echo "databasescope-information_schema=$CATINFO (want 1 or more)"
+echo "databasescope-information_schema=$CATINFO (want 4)"
 CATPG=$(psql -qX -h "$SOCK" -p 5654 -U probe -d d1 -c "REINDEX (VERBOSE) DATABASE d1" 2>&1 | \
   grep -cE 'table "pg_catalog\.' || true)
 echo "databasescope-pg_catalog=$CATPG (want 0)"
 SYSRE=$(psql -qX -h "$SOCK" -p 5654 -U probe -d d1 -c "REINDEX (VERBOSE) SYSTEM d1" 2>&1 | \
-  grep -cE 'table "pg_catalog\.')
-echo "systemscope-pg_catalog=$SYSRE (want 1 or more)"
+  grep -cE 'table "pg_catalog\.pg_class" was reindexed')
+echo "systemscope-pgclass=$SYSRE (want 1)"
 "$BIN/pg_ctl" -D /tmp/reidx_data stop >/dev/null 2>&1 || true
 ```
 
@@ -207,13 +207,14 @@ initdb --auth=trust -U probe -D /tmp/reidx_q_data >/dev/null
   -o "-p 5655 -k $SOCK -c listen_addresses=''" start >/dev/null
 sleep 1
 PSQL="psql -qX -h $SOCK -p 5655 -U probe -d postgres"
-$PSQL -c "CREATE DATABASE d1; CREATE TABLESPACE tsts LOCATION '/tmp/reidx_ts'" >/dev/null
+$PSQL -c "CREATE DATABASE d1" >/dev/null
+$PSQL -c "CREATE TABLESPACE tsts LOCATION '/tmp/reidx_ts'" >/dev/null
 $PSQL -d d1 -c 'CREATE SCHEMA "My Schema"; CREATE TABLE "My Schema".mt (a int); CREATE INDEX mt_i ON "My Schema".mt(a)' >/dev/null
 BAD=$(reindexdb -h "$SOCK" -p 5655 -U probe -d d1 -S 'My Schema' 2>&1 | grep -c 'syntax error' || true)
 echo "raw-schema-syntax-error=$BAD (want 1)"
 GOODQ=$(reindexdb -h "$SOCK" -p 5655 -U probe -d d1 -S '"My Schema"' -e | grep -cF 'REINDEX SCHEMA "My Schema";')
 echo "prequoted-schema=$GOODQ (want 1)"
-reindexdb -h "$SOCK" -p 5655 -U probe -d d1 -t '"My Schema".mt' --tablespace tsts -e | grep -F "REINDEX (TABLESPACE tsts) TABLE public.\"My Schema\".mt;"
+reindexdb -h "$SOCK" -p 5655 -U probe -d d1 -t '"My Schema".mt' --tablespace tsts -e | grep -F 'REINDEX (TABLESPACE tsts) TABLE "My Schema".mt;'
 WHERE=$(psql -qX -h "$SOCK" -p 5655 -U probe -d d1 -Atc "SELECT coalesce(ts.spcname,'(default)') FROM pg_index ix JOIN pg_class ci ON ci.oid=ix.indexrelid LEFT JOIN pg_tablespace ts ON ts.oid=ci.reltablespace WHERE ix.indrelid='\"My Schema\".mt'::regclass")
 echo "index-relocated=$WHERE (want tsts)"
 "$BIN/pg_ctl" -D /tmp/reidx_q_data stop >/dev/null 2>&1 || true
