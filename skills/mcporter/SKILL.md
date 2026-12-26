@@ -1,7 +1,7 @@
 ---
 name: mcporter
 description: Use when driving MCP servers from the shell — list tools, call one tool once (stdio or HTTP), read resources, complete or seed OAuth, bridge servers behind one `mcporter serve` endpoint, record/replay MCP traffic, or emit typed clients. Covers selector syntax, argument styles, the config-file stdio-cwd gotcha, exit-code behavior, and daemon/keep-alive wiring.
-version: 1.0.0
+version: 1.1.0
 author: adapted from the openclaw mcporter skill (OpenClaw Foundation, MIT; verified against openclaw/mcporter's own docs and CLI)
 license: MIT
 platforms: [linux, macos, windows]
@@ -16,7 +16,9 @@ Model Context Protocol servers without writing harness code: one-shot `call`s, r
 reads, OAuth flows, an aggregate bridge over daemon-managed keep-alive servers, generated
 stand-alone CLIs, and TypeScript type emission. Every behavior below is stated only where
 it was measured against the real CLI or read from its `--help`; install it and re-measure
-anything version-specific with `mcporter -h` / `mcporter <command> -h` before relying on it.
+anything version-specific with `mcporter -h` / `mcporter <command> -h` before relying on
+it. Laws below were re-measured against 0.20.1; block-scoped facts keep the version they
+were measured on.
 
 ## Install
 
@@ -87,19 +89,27 @@ Argument mechanics (all measured):
   overshoot errors clearly: `Too many positional arguments (2) supplied; only 1 parameter
   remain on <tool>`. Count the tool's required/optional positions before relying on
   position.
+- A **`tool=` argument hijacks the selector** (trace-proven on 0.20.1): 
+  `mcporter call echo tool=hi` sends `tools/call name:"hi"` with **empty arguments** —
+  the selector `echo` is discarded and replaced by the value of the `tool=` pair. The
+  call lands on whatever tool that value names (unknown value → the server's
+  unknown-tool response, rc 1 here). Reserve `tool=…` for cases that mean to select.
 
-Failure semantics (measured):
+Failure semantics (re-measured on 0.20.1):
 
-- A tool that returns an `isError: true` result prints the error envelope and **exits 0** —
-  inspect the output (or use `--output json` and look for `isError`), never the exit code.
+- A tool result carrying `isError: true` now **exits 1** — three-for-three here —
+  while still printing the full envelope (`deliberate failure` on stdout, or
+  `"isError": true` in `--output json`). The 0.14.x law (result printed, exit 0)
+  is gone: scripts can gate on the exit code again, and still get the result text.
 - A protocol-level failure (`Tool x not found`, transport closed, auth) exits 1.
-- Misspelled tools: within Levenshtein distance `max(2, floor(len × 0.3))` (or case/punct
-  differences) the CLI retries itself and prints
-  `[mcporter] Auto-corrected tool call to server.echo (input: server.ech).`; larger typos
-  keep the failure but print `[mcporter] Did you mean server.echo?`. The correction only
-  inspects the catalog when the server replied with a real `Tool … not found` **error** —
-  a server that returns "not found" as a normal error *result* defeats the heuristic.
-  The same heuristic corrects server-name typos in `list` and `auth`.
+- Tool-name typos are **sent as-is** on 0.20.1: a trace of `call ech` shows the
+  server receiving `tools/call name:"ech"` (the 0.14.x auto-correct retry and its
+  `[mcporter] Auto-corrected ...` notice did not fire). What comes back is
+  whatever the server returns for an unknown tool — with an honest server that is
+  a protocol error at rc 1; with a fixture that answers unknown tools with an
+  `isError` *result*, the result text flows through and rc is still 1.
+- Server-name typos still get a hint line: `mcporter list /path/logs.bin` prints
+  `[mcporter] Did you mean python3?` before `Unknown MCP server '...'`.
 
 The generic long-flag forms get validated against the selected tool's schema before
 dispatch — an undeclared flag fails with guidance to use `key=value` or `--args` instead.
@@ -119,8 +129,14 @@ mcporter config add myserver "python3 /abs/path/server.py" --yes   # stdio serve
 mcporter config get myserver --json                      # inspect the stored definition
 mcporter config list --json                              # merged view incl. imported servers
 mcporter config import cursor --copy                     # seed from an editor client's config
+mcporter config login myserver                           # run the OAuth/auth flow by name
+mcporter config logout myserver                          # clear cached credentials
 mcporter config doctor                                   # validate both config surfaces
 ```
+
+`config login`/`logout` (new in 0.20.x) mirror `mcporter auth <name>` and
+`vault clear <name>` from inside the config command; `mcporter config -h` lists
+both.
 
 The stdio working-directory gotcha (measured on 0.14.3): a **relative** command saved by
 `config add --stdio` executes with its working directory set to the directory *containing
@@ -162,12 +178,12 @@ Server definitions marked `"lifecycle": "keep-alive"` stay running across calls 
 single user daemon:
 
 ```bash
-mcporter daemon start | status | stop        # socket lives at ~/.mcporter/daemon/user.sock
+mcporter daemon start | status | stop | restart | migrate   # socket lives at ~/.mcporter/daemon/user.sock
 mcporter serve --stdio                       # expose keep-alives as ONE MCP server (stdio)
 mcporter serve --http 3000                   # /mcp aggregate + /mcp/<server> raw views
 ```
 
-Measured behavior (v0.14.3):
+Measured behavior (v0.14.3; re-verify before trusting on newer):
 
 - The daemon itself owns nothing: `daemon status --json` reports `configPath: ""` and an
   empty `servers` list even when your local config has keep-alives. Clients register
@@ -182,8 +198,12 @@ Measured behavior (v0.14.3):
   Restrict the bridge (`--servers healthy_alias`) or health-gate the config
   (`mcporter list --exit-code`) before exposing it.
 - Bridged `tools/call` routes through the daemon and returns the tool result.
+- `daemon migrate` (new in 0.20.x) inspects legacy daemon directory ownership without
+  changing permissions; `--stop-legacy --confirmed-drained` upgrades owned legacy 0755
+  directories and retires verified owners. Unlike the other four, `daemon` now also
+  accepts `-h` and prints this subcommand list (0.20.1, rc 0).
 
-## Codegen, types, record/replay
+## Codegen, types, record/replay, and artifact inspection
 
 ```bash
 mcporter generate-cli myserver --bundle dist/my.js  --runtime node   # stand-alone CLI
@@ -206,6 +226,9 @@ mcporter replay mysession -- mcporter call server.tool key=val       # determini
   expected recv tools/call {"name":"echo","arguments":{"text":"old"}}`. Only identical
   invocations pass — use it to prove a change did not alter traffic, not as a
   parameterized test runner.
+- `mcporter inspect-cli <artifact> [flags]` (new in 0.20.x) prints the embedded metadata
+  of a generated CLI artifact; `--json` dumps it as JSON, `--format text|json` picks the
+  envelope. Note its `-h` usage text goes to **stderr** at rc 0.
 
 ## Smoke-test an MCP server with a hand-rolled fixture
 
@@ -213,17 +236,20 @@ Before trusting a new stdio server (or your own), verify its transport with a
 minimal fixture client — JSON-RPC over newline-delimited stdio, no SDK needed:
 
 ```python
-# fix_probe.py — drive an MCP stdio server through initialize + tools/list + one call
+# fix_probe.py — drive an MCP stdio server through discover/init/list/call
 import json, subprocess, sys
 
-def rpc(stdin, method, params=None, rid=None, note=False):
+def rpc(stdin, method, params=None, rid=None):
     m = {"jsonrpc": "2.0", "method": method}
     if rid is not None: m["id"] = rid
     if params is not None: m["params"] = params
     stdin.write((json.dumps(m) + "\n").encode()); stdin.flush()
 
 p = subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-rpc(p.stdin, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+rpc(p.stdin, "server/discover", {"_meta": {"io.modelcontextprotocol/protocolVersion": "2025-11-25"}}, rid="probe-1")
+d = json.loads(p.stdout.readline())
+# older servers answer -32601 Method not found here — both shapes are fine
+rpc(p.stdin, "initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
     "clientInfo": {"name": "probe", "version": "0.0.1"}}, rid=1)
 print("initialize:", json.loads(p.stdout.readline())["result"]["serverInfo"])
 rpc(p.stdin, "notifications/initialized")                     # no response expected
@@ -234,6 +260,13 @@ print("call:", json.loads(p.stdout.readline()))
 p.terminate()
 ```
 
+McPorter 0.20.1 itself opens every session with `server/discover`
+(id `server-discover-probe-1`, carrying an `_meta` protocol key) and only then sends
+`initialize` proposing `protocolVersion: 2025-11-25` — both read off the wire. A server
+that rejects `server/discover` with `-32601` is tolerated silently: `initialize`
+follows and everything works (measured rc 0, empty stderr). A hand-rolled fixture should
+therefore accept-or-reject `server/discover` and echo the offered protocol version back.
+
 Drive it against the server under test (`python3 fix_probe.py python3 server.py`), then
 hand the same absolute command to mcporter for the fuller check:
 `mcporter list --stdio "python3 /abs/path/server.py" --schema` confirms what the server
@@ -241,14 +274,17 @@ advertises before a full agent run.
 
 ## Cross-checking and sources
 
-- Re-verify flags per release: `mcporter -h` lists every command; `mcporter <command> -h`
-  prints that command's flags. Note the asymmetry (measured): `mcporter list --help`
-  prints the **root** help and exits 1 — after a subcommand, only `-h` shows command help.
-- `daemon` has no `-h` (fixed subcommands only: `start`, `status`, `stop`, `restart`).
+- Re-verify flags per release: `mcporter -h` lists every command; `mcporter <command>
+  -h` and `<command> --help` now BOTH print command help at rc 0 (the 0.14.x root-help
+  fallback with exit 1 is fixed on 0.20.1; `mcporter daemon -h` works too).
+- Every invocation of 0.20.1 prints `(node:PID) ExperimentalWarning: SQLite is an
+  experimental feature and might change at any time` plus the `--trace-warnings` hint on
+  stderr — pure Node noise, treat it as such in log-based checks.
 - Hidden aliases (`describe`, `list-tools`, `--sse`, `--insecure`) parse but are
-  deliberately unadvertised; never assume they were removed just because help omits them.
-- The project docs cover config precedence, protocols (`2026-07-28` negotiation plus a
-  legacy fallback), the daemon, and known hosted-OAuth gaps.
+  deliberately unadvertised; never assume they were removed just because help omits
+  them.
+- The project docs cover config precedence and the daemon; the negotiation and version
+  facts above are wire-trace measurements, not docs readings.
 
 ## Related
 
