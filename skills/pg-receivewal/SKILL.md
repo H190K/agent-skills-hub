@@ -171,6 +171,15 @@ Measured start positions:
 - Re-dropping is rc 1: `...: ERROR: replication slot "X" does not exist`.
 - While streaming with the slot: `pg_stat_replication` shows the walsender,
   and `pg_replication_slots.wal_status` reads `reserved`.
+- Slot names are server-validated to **lower case letters, digits and
+  underscore**: `--create-slot -S batS` fails
+  `ERROR: replication slot name "batS" contains invalid character` (rc 1).
+- Streaming with a `-S` name that does not exist cycles forever in the
+  default loop — every 5 s status window brings
+  `replication slot "X" does not exist` and
+  `disconnected; waiting 5 seconds to try again`; with `-n` it fails on the
+  first pass. Create the slot first (or let the empty-directory resume law
+  read an existing slot's position — PG15+).
 
 ## Compression (`-Z`)
 
@@ -244,15 +253,15 @@ cat > "$TMP/ins.sql" <<'EOF'
 insert into t1 select i, md5(i::text) from generate_series(1,3000) i;
 EOF
 PSQL -c "create table t1 (a int, b text)" >/dev/null
-pg_receivewal -h "$SOCK" -p $PORT -U probe --create-slot -S batS >"$TMP/c.log" 2>&1
+pg_receivewal -h "$SOCK" -p $PORT -U probe --create-slot -S bat_s >"$TMP/c.log" 2>&1
 RC=$?
 echo "create_slot_rc=$RC (want 0)"
-pg_receivewal -D "$TMP/recv" -h "$SOCK" -p $PORT -U probe -S batS -s 1 -v >"$TMP/r.log" 2>&1 &
+pg_receivewal -D "$TMP/recv" -h "$SOCK" -p $PORT -U probe -S bat_s -s 1 -v >"$TMP/r.log" 2>&1 &
 RPID=$!
 sleep 3
 ls "$TMP/recv" | grep -q 'partial$'
 echo "fresh_partial=$([ $? -eq 0 ] && echo 1 || echo 0) (want 1)"
-psql -qX -h "$SOCK" -p $PORT -U probe -d postgres -tAc "select restart_lsn is null from pg_replication_slots where slot_name='batS'" | grep -q t
+psql -qX -h "$SOCK" -p $PORT -U probe -d postgres -tAc "select restart_lsn is null from pg_replication_slots where slot_name='bat_s'" | grep -q t
 echo "slot_unreserved_now=$([ $? -eq 0 ] && echo 1 || echo 0) (want 1)"
 pgbench -n -h "$SOCK" -p $PORT -U probe -t 160 -f "$TMP/ins.sql" postgres >/dev/null 2>&1
 BENCH=$?
@@ -261,7 +270,7 @@ sleep 3
 COMPLETE=$(for f in "$TMP/recv"/*; do case "$f" in *.partial) ;; *) [ "$(stat -c %s "$f")" = 16777216 ] && echo x ;; esac; done | wc -l)
 GE=$([ "$COMPLETE" -ge 2 ] && echo 1 || echo 0)
 echo "complete_16m_ge2=$GE (want 1)"
-RSN=$(PSQL -tAc "select restart_lsn from pg_replication_slots where slot_name='batS'")
+RSN=$(PSQL -tAc "select restart_lsn from pg_replication_slots where slot_name='bat_s'")
 ADV=$([ -n "$RSN" ] && echo 1 || echo 0)
 echo "restart_lsn_advanced=$ADV (want 1)"
 if [ "$ADV" = 1 ]; then
@@ -283,7 +292,7 @@ echo "resume_scan_line=$([ $? -eq 0 ] && echo 1 || echo 0) (want 1)"
 kill -INT $RPID; wait $RPID
 echo "resume_sigint_rc=$? (want 0)"
 PSQL -c "checkpoint" >/dev/null
-pg_receivewal -h "$SOCK" -p $PORT -U probe --drop-slot -S batS >/dev/null 2>&1
+pg_receivewal -h "$SOCK" -p $PORT -U probe --drop-slot -S bat_s >/dev/null 2>&1
 echo "drop_slot_rc=$? (want 0)"
 pg_ctl -D "$TMP/prim" -m immediate stop >/dev/null 2>&1
 rm -rf "$TMP"
@@ -350,18 +359,18 @@ cat > "$TMP/ins.sql" <<'EOF'
 insert into t1 select i, md5(i::text) from generate_series(1,3000) i;
 EOF
 CONN=(-h "$SOCK" -p $PORT -U probe)
-pg_receivewal "${CONN[@]}" --create-slot -S zA >"$TMP/s1.log" 2>&1
+pg_receivewal "${CONN[@]}" --create-slot -S z_a >"$TMP/s1.log" 2>&1
 echo "create_rc=$? (want 0)"
-pg_receivewal "${CONN[@]}" --create-slot -S zA >"$TMP/s2.log" 2>&1
+pg_receivewal "${CONN[@]}" --create-slot -S z_a >"$TMP/s2.log" 2>&1
 echo "recreate_rc=$? (want 1)"
 grep 'already exists' "$TMP/s2.log"
 echo "recreate_msg=$([ $? -eq 0 ] && echo 1 || echo 0) (want 1)"
-pg_receivewal "${CONN[@]}" --create-slot -S zA --if-not-exists >"$TMP/s3.log" 2>&1
+pg_receivewal "${CONN[@]}" --create-slot -S z_a --if-not-exists >"$TMP/s3.log" 2>&1
 echo "ifnot_rc=$? (want 0)"
 echo "ifnot_silent=$([ -s "$TMP/s3.log" ] && echo 0 || echo 1) (want 1)"
-pg_receivewal "${CONN[@]}" --drop-slot -S zA >"$TMP/s4.log" 2>&1
+pg_receivewal "${CONN[@]}" --drop-slot -S z_a >"$TMP/s4.log" 2>&1
 echo "drop_rc=$? (want 0)"
-pg_receivewal "${CONN[@]}" --drop-slot -S zA >"$TMP/s5.log" 2>&1
+pg_receivewal "${CONN[@]}" --drop-slot -S z_a >"$TMP/s5.log" 2>&1
 echo "redrop_rc=$? (want 1)"
 grep 'does not exist' "$TMP/s5.log"
 echo "redrop_msg=$([ $? -eq 0 ] && echo 1 || echo 0) (want 1)"
