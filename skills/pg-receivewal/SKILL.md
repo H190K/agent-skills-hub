@@ -155,8 +155,10 @@ Measured start positions:
   for a whole segment of traffic, then jumps to 0/9000000 once segments 7-8
   completed. Do not expect per-record retention advancement from this tool.
 - The slot created by `--create-slot` starts with an **empty**
-  `restart_lsn` (no immediate reservation; `wal_status` empties until the
-  first boundary flush) and is **not** temporary.
+  `restart_lsn` (no immediate reservation); the first status packet of a
+  streaming session pins it to the segment start, and from then on it moves
+  only at completed-segment flush acks. The created slot is **not temporary**
+  — it survives until `-S name --drop-slot`.
 
 ## Slots
 
@@ -261,8 +263,8 @@ RPID=$!
 sleep 3
 ls "$TMP/recv" | grep -q 'partial$'
 echo "fresh_partial=$([ $? -eq 0 ] && echo 1 || echo 0) (want 1)"
-psql -qX -h "$SOCK" -p $PORT -U probe -d postgres -tAc "select restart_lsn is null from pg_replication_slots where slot_name='bat_s'" | grep -q t
-echo "slot_unreserved_now=$([ $? -eq 0 ] && echo 1 || echo 0) (want 1)"
+psql -qX -h "$SOCK" -p $PORT -U probe -d postgres -tAc "select restart_lsn is not null from pg_replication_slots where slot_name='bat_s'" | grep -q t
+echo "slot_pinned_at_stream_start=$([ $? -eq 0 ] && echo 1 || echo 0) (want 1)"
 pgbench -n -h "$SOCK" -p $PORT -U probe -t 160 -f "$TMP/ins.sql" postgres >/dev/null 2>&1
 BENCH=$?
 echo "bench_rc=$BENCH (want 0)"
