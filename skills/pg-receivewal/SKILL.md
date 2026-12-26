@@ -264,7 +264,13 @@ echo "complete_16m_ge2=$GE (want 1)"
 RSN=$(PSQL -tAc "select restart_lsn from pg_replication_slots where slot_name='batS'")
 ADV=$([ -n "$RSN" ] && echo 1 || echo 0)
 echo "restart_lsn_advanced=$ADV (want 1)"
-BOUND=$([ "$(( $((16#$(echo $RSN | cut -d/ -f2))) % $((16#1000000) ))" -eq 0 ] && echo 1 || echo 0)
+if [ "$ADV" = 1 ]; then
+  LOW2=$(echo "$RSN" | cut -d/ -f2)
+  SEG=$((16#$LOW2))
+  BOUND=$([ $((SEG % 16777216)) -eq 0 ] && echo 1 || echo 0)
+else
+  BOUND=0
+fi
 echo "restart_lsn_on_boundary=$BOUND (want 1)"
 kill -INT $RPID; wait $RPID
 echo "sigint_rc=$? (want 0)"
