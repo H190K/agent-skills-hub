@@ -2,7 +2,7 @@
 name: pg-receivewal
 version: 1.0.0
 author: Hasan Albehadili
-description: 'Use when streaming PostgreSQL WAL continuously from a live server into a directory (an archive_command replacement or wal-shipping backup) - when pg_receivewal refuses to start, .partial files never rename, restart_lsn will not advance, a loss of connection lands on rc 1, -Z zstd is refused, or slot create/drop rc laws matter. -D must already exist; a fresh dir starts at the current segment BEGINNING; dir-method partials are pre-padded to full size; acks move only at completion boundaries. Measured live on 16.16.'
+description: 'Use when streaming PostgreSQL WAL continuously from a live server into a directory (an archive_command replacement) - when pg_receivewal refuses to start, .partial files never rename, restart_lsn will not advance, a loss of connection lands on rc 1, -Z zstd is refused, or slot create/drop rc laws matter. -D must already exist; a fresh dir starts at the current segment BEGINNING; dir-method partials are pre-padded to full size; acks move only at completion boundaries. Measured live on 16.16.'
 platforms: [linux, macos, windows]
 ---
 
@@ -148,8 +148,8 @@ Measured start positions:
   keepalives elicit replies, so the walsender stays `streaming` far beyond
   `wal_sender_timeout` (measured 66 s idle, walsender alive).
 - With a **slot**, every status packet acks the receiver's flush position and
-  the walsender moves the slot's `restart_lsn` to it — but for the
-  non-synchronous pg_receivewal the reported flush position only advances
+  the walsender moves the slot's `restart_lsn` to it — but in the default
+  mode (no `--synchronous`) the reported flush position only advances
   **at segment completion** (source: `receivelog.c` flushes "only when the
   WAL file is closed"). Measured: `restart_lsn` stays pinned at e.g. 0/6000000
   for a whole segment of traffic, then jumps to 0/9000000 once segments 7-8
