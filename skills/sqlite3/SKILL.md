@@ -1,6 +1,6 @@
 ---
 name: sqlite3
-description: "Operate SQLite with the sqlite3 CLI: the exit-code law (SQL failures exit with the raw SQLite code - 8 readonly, 26 not-a-database - while dot failures exit 1; without -bail a bad statement never aborts the script), the .import matrix (bare .import splits on the display separator, --csv auto-creates all-TEXT schemas, headers become data rows in existing tables, width mismatches are rc-0 notes), output-mode shapes, and backup/.dump/sqlar-archive semantics. Measured live on 3.45.1."
+description: "Use when a task needs to read, create, convert or repair a SQLite database with the sqlite3 CLI: exit-code law (SQL failures exit with raw SQLite codes - 8 readonly, 26 not-a-database - dot failures exit 1; nothing aborts without -bail), .import matrix (bare .import splits on the display separator, --csv auto-creates all-TEXT schemas, headers become data in existing tables, width mismatches are rc-0 notes), output-mode shapes, backup/.dump/sqlar-archive semantics. Measured live on 3.45.1."
 version: 1.0.0
 author: Hasan Albehadili (h190k; original)
 license: MIT
