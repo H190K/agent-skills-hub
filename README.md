@@ -4,7 +4,7 @@ Drop-in **agent skills** for Claude Code, OpenAI Codex, and OpenCode. One source
 folder per skill, in the `SKILL.md` format all three agents already read.
 
 - **Pure markdown.** No scripts, no build step, no dependencies. Clone it and read it.
-- **106 skills**, each self-contained and framework-neutral
+- **107 skills**, each self-contained and framework-neutral
 - **MIT licensed**, upstream authors credited per skill
 - **Kept current** — reviewed and revised regularly; see [How this stays current](#how-this-stays-current)
 
@@ -100,6 +100,7 @@ folder per skill, in the `SKILL.md` format all three agents already read.
 | [`spike`](skills/spike/SKILL.md) | Throwaway experiments that answer a feasibility question with a verdict before any real build. | `1.0.0` |
 | [`sqlfluff`](skills/sqlfluff/SKILL.md) | SQL lint/fix with dialect-aware parsing — the exit-code split (fix rc 0 on parse-error files, rc 1 while unfixable violations remain), later-file-wins config discovery with pyproject.toml replacing `.sqlfluff`, the unknown-rule-code fail-open, inert rule-code config sections, and the placeholder/Jinja templater traps. Measured live on 4.5.0. | `1.0.0` |
 | [`sqlite-recovery`](skills/sqlite-recovery/SKILL.md) | Salvage readable data from a corrupted SQLite database and rebuild it with working FTS5 indexes. | `1.0.0` |
+| [`sqlite3`](skills/sqlite3/SKILL.md) | Operate SQLite from the sqlite3 CLI — the exit-code law (SQL failures exit with the raw SQLite code — 8 readonly, 26 not-a-database — while dot failures exit 1 and nothing aborts without `-bail`), the `.import` matrix (bare `.import` splits on the display separator, `--csv` auto-creates all-TEXT schemas, headers become data in existing tables, width mismatches are rc-0 notes), output-mode shapes, `.dump` framing, backup/clone/`VACUUM INTO` semantics, and sqlar/zip archives. Measured live on 3.45.1. | `1.0.0` |
 | [`systematic-debugging`](skills/systematic-debugging/SKILL.md) | Find the root cause before fixing a bug, test failure or crash. | `1.3.0` |
 | [`tealdeer`](skills/tealdeer/SKILL.md) | Serve tldr's example-driven man pages as the cache-first client — empty-cache rc 1 split between the stderr error and the stdout tips, the 30-day dir-mtime staleness warning silenced only by warn_cache_age never, multi-word args joined into one hyphenated page, -p override hiding unlisted platforms while common stays searchable, -L limited to downloaded languages, custom .page.md pages overriding cache pages, auto-update firing on render, and the empty-PAGER segfault under --pager. Measured live on tealdeer 1.9.1. | `1.0.0` |
 | [`test-driven-development`](skills/test-driven-development/SKILL.md) | Write the failing test first; RED–GREEN–REFACTOR and the tests that can never fail. | `1.0.0` |
