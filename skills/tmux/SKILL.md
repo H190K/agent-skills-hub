@@ -1,6 +1,9 @@
 ---
 name: tmux
 description: "Use when an agent needs to keep shell state alive across separate calls, background long jobs, drive programs that need interactivity, or fan out parallel work in detached sessions: detached tmux lifecycle, pane send/capture I/O, exit-code capture with remain-on-exit, wait-for sync, the -C control protocol — laws measured live on tmux 3.4. Covers socket /tmp placement, target-grammar traps, the config/env model, and the capture-pane coordinate system."
+version: 1.0.0
+author: Hasan Albehadili (h190k; original)
+license: MIT
 ---
 
 # tmux with zero attached terminals
