@@ -136,13 +136,18 @@ tmx kill-server 2>/dev/null || true
 tmx new-session -d -s demo -x 100 -y 24 -c "$PWD"
 tmx set-option -g remain-on-exit on
 tmx new-window -t demo -d 'bash -c "echo WORKLINE; exit 7"'
-sleep 0.5
-ST=$(tmx display-message -p -t demo:1.0 '#{pane_dead_status}')
+ST=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  ST=$(tmx display-message -p -t demo:1.0 '#{pane_dead_status}')
+  [ "$ST" = "7" ] && break
+  sleep 0.3
+done
 echo "status=$ST (want 7)"
 DEAD=$(tmx display-message -p -t demo:1.0 '#{pane_dead}')
 echo "pane_dead=$DEAD (want 1)"
 tmx capture-pane -p -t demo:1.0 | grep -q WORKLINE && echo "capture_of_dead=1 (want 1)"
 tmx respawn-pane -k -t demo:1.0 'sleep 60'
+sleep 0.2
 ND=$(tmx display-message -p -t demo:1.0 '#{pane_dead}')
 echo "after_respawn=$ND (want 0)"
 tmx kill-server
@@ -182,17 +187,17 @@ sleep 0.5
 tmx capture-pane -p -t sync:0.0 | grep -q '^12$' && echo "view_last=1 (want 1)"
 TV=$(tmx capture-pane -p -t sync:0.0 | grep -c '^[0-9]'); echo "view_rows=$TV (want 9)"
 TW=$(tmx capture-pane -p -t sync:0.0 -S -3 -E -1 | grep -c '^[1-3]'); echo "tail_rows=$TW (want 3)"
-rc=0; timeout 2 tmx wait-for one >/dev/null 2>&1 || rc=$?
+rc=0; timeout 2 tmux -L b4 wait-for one >/dev/null 2>&1 || rc=$?
 echo "unsig_waiter_rc=$rc (want 124)"
 tmx wait-for -S one
-rc=0; timeout 2 tmx wait-for one >/dev/null 2>&1 || rc=$?
+rc=0; timeout 2 tmux -L b4 wait-for one >/dev/null 2>&1 || rc=$?
 echo "released_waiter_rc=$rc (want 0)"
 rc=0; tmx wait-for -S never1 || rc=$?
 echo "instant_sig_rc=$rc (want 0)"
 tmx wait-for -S one2 ; rc=0
-timeout 2 tmx wait-for one2 >/dev/null 2>&1 || rc=$?
+timeout 2 tmux -L b4 wait-for one2 >/dev/null 2>&1 || rc=$?
 echo "pre_sig_waiter_rc=$rc (want 0)"
-rc=0; timeout 2 tmx wait-for one2 >/dev/null 2>&1 || rc=$?
+rc=0; timeout 2 tmux -L b4 wait-for one2 >/dev/null 2>&1 || rc=$?
 echo "second_waiter_rc=$rc (want 124)"
 tmx kill-server
 ```
