@@ -177,18 +177,33 @@ tmx kill-server
 set -euo pipefail
 tmx() { tmux -L b4 "$@"; }
 tmx kill-server 2>/dev/null || true
-tmx new-session -d -s sync -x 100 -y 10 -c "$PWD"
-tmx wait-for fin & WP=$!
-tmx send-keys -t sync:0.0 'printf "1 2 3 4 5 6 7 8 9 10 11 12\n"; tmux -L b4 wait-for -S fin; true' Enter
-wait "$WP"
-tmx capture-pane -p -t sync:0.0 | grep -q '1 2 3 4 5 6 7 8 9 10 11 12' && echo "pane_ran=1 (want 1)"
-LAST=$(tmx capture-pane -p -t sync:0.0 -S -3 -E -1); [ -n "$LAST" ] && echo "tail_not_empty=1 (want 1)"
-tmx capture-pane -p -t sync:0.0 -S -3 -E -1 | grep -qF '1 2 3 4' && echo "history_included=1 (want 1)"
+tmx new-session -d -s sync -x 100 -y 10 -c "$PWD" 'bash -c "seq 1 12; sleep 60"'
+sleep 0.5
+tmx capture-pane -p -t sync:0.0 | grep -q '^12$' && echo "view_last=1 (want 1)"
+TV=$(tmx capture-pane -p -t sync:0.0 | grep -c '^[0-9]'); echo "view_rows=$TV (want 9)"
+TW=$(tmx capture-pane -p -t sync:0.0 -S -3 -E -1 | grep -c '^[1-3]'); echo "tail_rows=$TW (want 3)"
+rc=0; timeout 2 tmx wait-for one >/dev/null 2>&1 || rc=$?
+echo "unsig_waiter_rc=$rc (want 124)"
+tmx wait-for -S one
+rc=0; timeout 2 tmx wait-for one >/dev/null 2>&1 || rc=$?
+echo "released_waiter_rc=$rc (want 0)"
+rc=0; tmx wait-for -S never1 || rc=$?
+echo "instant_sig_rc=$rc (want 0)"
+tmx wait-for -S one2 ; rc=0
+timeout 2 tmx wait-for one2 >/dev/null 2>&1 || rc=$?
+echo "pre_sig_waiter_rc=$rc (want 0)"
+rc=0; timeout 2 tmx wait-for one2 >/dev/null 2>&1 || rc=$?
+echo "second_waiter_rc=$rc (want 124)"
 tmx kill-server
 ```
 
-The 12 tokens are one line on a 100-wide pane — visible, and also inside the
-`-S -3 -E -1` tail, matching the coordinate law above.
+`seq 1 12` in a 10-row window leaves three scrollback lines: the view shows rows
+`4..12` (9 numbered rows) and the `-S -3 -E -1` tail is exactly `1..3`. The wait-for
+assertions encode the signal model measured here: a signal before any waiter is
+remembered for exactly one waiter (a second waiter then blocks — `124` under
+`timeout`), and one more measured wrinkle: signalling a channel twice with no waiter
+in between **destroys** the pending signal — the next waiter blocks. Treat `-S` as
+a one-shot latch, not a counter.
 
 ## Target grammar, and the two ways it lies
 
