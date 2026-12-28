@@ -145,7 +145,8 @@ done
 echo "status=$ST (want 7)"
 DEAD=$(tmx display-message -p -t demo:1.0 '#{pane_dead}')
 echo "pane_dead=$DEAD (want 1)"
-tmx capture-pane -p -t demo:1.0 | grep -q WORKLINE && echo "capture_of_dead=1 (want 1)"
+tmx capture-pane -p -S -50 -t demo:1.0 | grep -q WORKLINE && echo "output_in_scrollback=1 (want 1)"
+tmx capture-pane -p -t demo:1.0 | grep -qF 'Pane is dead (status 7' && echo "notice_in_view=1 (want 1)"
 tmx respawn-pane -k -t demo:1.0 'sleep 60'
 sleep 0.2
 ND=$(tmx display-message -p -t demo:1.0 '#{pane_dead}')
@@ -157,6 +158,13 @@ tmx kill-server
   (`7`). A pane killed by a signal also reports `dead=1` with `pane_dead_status`
   **empty** — only the normal-exit band is stored. If signal detail matters, wrap
   the command: `bash -c 'cmd; echo $? > /tmp/rc'`.
+- **At death the pane's grid moves into scrollback** and tmux writes
+  `Pane is dead (status 7, <time>)` into the now-empty view: the default
+  `capture-pane -p` shows the notice, not the output; the command's output is in
+  scrollback (`capture-pane -p -S -50` reaches it, measured twice on a 24-row
+  view). If the output matters more than the status, capture before the pane
+  finishes — or have the command write it out itself:
+  `bash -c 'cmd > /tmp/out; echo $? > /tmp/out.rc'`.
 - With `remain-on-exit` off (default), a pane's exit closes the window immediately
   and the exit-empty cascade runs. `-A`-free scripts that must not lose sessions
   set `remain-on-exit on` on their own `-L` socket only.
@@ -187,28 +195,30 @@ sleep 0.5
 tmx capture-pane -p -t sync:0.0 | grep -q '^12$' && echo "view_last=1 (want 1)"
 TV=$(tmx capture-pane -p -t sync:0.0 | grep -c '^[0-9]'); echo "view_rows=$TV (want 9)"
 TW=$(tmx capture-pane -p -t sync:0.0 -S -3 -E -1 | grep -c '^[1-3]'); echo "tail_rows=$TW (want 3)"
-rc=0; timeout 2 tmux -L b4 wait-for one >/dev/null 2>&1 || rc=$?
+rc=0; timeout 2 tmux -L b4 wait-for blk >/dev/null 2>&1 || rc=$?
 echo "unsig_waiter_rc=$rc (want 124)"
-tmx wait-for -S one
-rc=0; timeout 2 tmux -L b4 wait-for one >/dev/null 2>&1 || rc=$?
-echo "released_waiter_rc=$rc (want 0)"
+tmx wait-for -S latch1
+rc=0; timeout 2 tmux -L b4 wait-for latch1 >/dev/null 2>&1 || rc=$?
+echo "latched_waiter_rc=$rc (want 0)"
+rc=0; timeout 2 tmux -L b4 wait-for latch1 >/dev/null 2>&1 || rc=$?
+echo "consumed_waiter_rc=$rc (want 124)"
 rc=0; tmx wait-for -S never1 || rc=$?
 echo "instant_sig_rc=$rc (want 0)"
-tmx wait-for -S one2 ; rc=0
-timeout 2 tmux -L b4 wait-for one2 >/dev/null 2>&1 || rc=$?
-echo "pre_sig_waiter_rc=$rc (want 0)"
-rc=0; timeout 2 tmux -L b4 wait-for one2 >/dev/null 2>&1 || rc=$?
-echo "second_waiter_rc=$rc (want 124)"
 tmx kill-server
 ```
 
 `seq 1 12` in a 10-row window leaves three scrollback lines: the view shows rows
 `4..12` (9 numbered rows) and the `-S -3 -E -1` tail is exactly `1..3`. The wait-for
-assertions encode the signal model measured here: a signal before any waiter is
-remembered for exactly one waiter (a second waiter then blocks — `124` under
-`timeout`), and one more measured wrinkle: signalling a channel twice with no waiter
-in between **destroys** the pending signal — the next waiter blocks. Treat `-S` as
-a one-shot latch, not a counter.
+assertions encode the signal model measured here — `-S` is **not a counter**:
+
+- fresh channel + one `-S` → exactly one waiter passes; a second waiter on that
+  channel blocks (`124` under `timeout`);
+- two `-S` with no waiter in between destroy the pending signal — the next waiter
+  blocks;
+- a waiter killed while waiting (e.g. by `timeout`) **poisons the channel for
+  latching**: a later `-S` on the same channel does not satisfy a new waiter.
+
+Treat channels as single-use: signal once, wait once, fresh name after any abort.
 
 ## Target grammar, and the two ways it lies
 
