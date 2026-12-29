@@ -246,7 +246,6 @@ set -euo pipefail
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT
 cd "$D"
 printf 'one\0two\0three\0' | xargs -0 -n1 -P4 sh -c 'sleep 0.05; echo "done $1"' _ | sort
-printf '1\n2\n3\n' | xargs -n1 -P3 sh -c 'echo "slot=$SLOT item=$1"' _ 2>/dev/null || true
 printf '1\n2\n3\n' | xargs -P3 -n1 --process-slot-var=SLOT sh -c 'echo "$SLOT"' _ | sort -u | paste -sd,
 ```
 
