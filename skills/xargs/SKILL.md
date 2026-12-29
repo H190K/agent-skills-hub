@@ -330,7 +330,7 @@ grep -q 'mutually exclusive' e7;                     echo "mutex_warn=$? (want 0
 
 ```bash
 cd "$(mktemp -d)"
-O=$(printf 'a b\nc d\n' | xargs -I{} printf '[%s]' {} | paste -sd,); echo "I_one_line_per_item=$O (want [a b],[c d])"
+O=$(printf 'a b\nc d\n' | xargs -I{} printf '[%s]\n' {} | paste -sd,); echo "I_one_line_per_item=$O (want [a b],[c d])"
 O=$(printf '  a  b  \n' | xargs -I{} printf '[%s]' {}); echo "I_trims_lead_keeps_tail=$O (want [a  b  ])"
 O=$(printf 'a b\n' | xargs -I{} echo A{}B C{}D);     echo "I_multi_and_bare=$O (want Aa bB Ca bD)"
 N=$(printf '' | xargs -I{} echo never | wc -l);      echo "I_empty_runs_nothing=$N (want 0)"
