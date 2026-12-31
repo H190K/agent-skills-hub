@@ -132,7 +132,7 @@ Tokens are comma-separated; the default (no `-e trace`) is all syscalls.
   `strace: invalid status 'bogus'`, rc 1. The man page warns the status filter waits for returns,
   so concurrent syscalls may print in exit order rather than entry order.
 - `-e read=FD` / `-e write=FD` dumps the bytes of matching calls as hex rows like
-  ` | 00000  68 31 39 ...  h190k-... |`.
+  ` | 00000  68 65 6c 6c 6f 0a ...  hello. |`.
 - `-k` collects a stack trace per syscall (libunwind build): lines ` > /path/libc.so.6(__write+0x14)
   [0x11c484]` under the syscall. `--stack-trace-frame-limit=N` prints N frames then
   ` > too many stack frames` (measured 1→1+marker, 2→2+marker, 5→5+marker; default 256).
