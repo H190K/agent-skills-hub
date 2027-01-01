@@ -18,9 +18,10 @@ by prefix rather than whitespace.
 
 Everything below was measured live on **lsof 4.95.0** (Ubuntu 24.04 package
 `lsof 4.95.0-1build3`, x86_64, "Anyone can list all files" build). Upstream is
-`lsof-org/lsof`; its `COPYING` is a permissive Purdue-style notice (credit the authors and
-Purdue University, do not misrepresent origin), so this text is an original write-up of
-probing, not vendored documentation. Install with your package manager (`apt install lsof`,
+`lsof-org/lsof`; its `COPYING` is a permissive Purdue-style notice (Copyright 2002 Purdue
+Research Foundation, written by Victor A. Abell — credit the authors and Purdue University,
+do not misrepresent origin), so this text is an original write-up of probing, not vendored
+documentation. Install with your package manager (`apt install lsof`,
 `dnf install lsof`, `pacman -S lsof`, or `brew install lsof`); macOS ships an older lsof.
 
 ## Default output and columns
@@ -241,7 +242,7 @@ import sys, socket, os, time
 d = sys.argv[1]
 t = socket.socket(); t.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 t.bind(("127.0.0.1", 0)); t.listen(1)
-c = socket.socket(); c.connect(("127.0.0.1", t.getsockname()[1])); t.accept()
+c = socket.socket(); c.connect(("127.0.0.1", t.getsockname()[1])); acc = t.accept()[0]
 u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(("127.0.0.1", 0))
 us = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); us.bind(os.path.join(d, "u.sock")); us.listen(1)
 open(os.path.join(d, "ports"), "w").write("%d %d\n" % (t.getsockname()[1], u.getsockname()[1]))
