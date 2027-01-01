@@ -177,10 +177,10 @@ selection options, regardless of where you put it in the command line.
   lists nothing. Each cycle ends with a marker line: `========` (or `m` in `-F` mode), or a
   `strftime` format given as `m<fmt>` (e.g. `-r1c2m%H:%M:%S`). `+r` exits 0 if any cycle
   listed and 1 if none ever did.
-- The count suffix works attached and with a marker format: `+r1c2` and `-r1c2m%H:%M:%S`
-  each produced two cycles and rc 0. **`-r1c2` without `m<fmt>` printed only the banners and
-  exited 1** in 4.95 — attach a marker format or use `-r` without a count. A space after
-  `-r` (`-r 1c2`) leaves `1c2` as a file name and errors `status error on 1c2`.
+- The count suffix works attached or after a space: `+r 1c2` and `+r1c2` each produced two
+  cycles (with rows) and rc 0, and `-r 1c2m<fmt>` printed two cycles too. **`-r1c2` /
+  `-r 1c2` without an `m<fmt>` marker format printed only the `=======` banners, no listing,
+  and exited 1** in 4.95 — attach a marker format or use `-r` without a count.
 - `-K` lists tasks/threads: the header gains `TID TASKCMD` and a threaded process emits one
   row per thread plus a main-process row with a blank TID. On a single-threaded process
   `-K -a -p PID` produced **zero rows** in 4.95. `-Ki` ignores tasks and restores the
