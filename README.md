@@ -4,7 +4,7 @@ Drop-in **agent skills** for Claude Code, OpenAI Codex, and OpenCode. One source
 folder per skill, in the `SKILL.md` format all three agents already read.
 
 - **Pure markdown.** No scripts, no build step, no dependencies. Clone it and read it.
-- **123 skills**, each self-contained and framework-neutral
+- **124 skills**, each self-contained and framework-neutral
 - **MIT licensed**, upstream authors credited per skill
 - **Kept current** — reviewed and revised regularly; see [How this stays current](#how-this-stays-current)
 
@@ -57,6 +57,7 @@ folder per skill, in the `SKILL.md` format all three agents already read.
 | [`jq`](skills/jq/SKILL.md) | Query and reshape JSON on the command line — stream model, the `//` alternative, exit codes, argument passing, conversion filters; measured live on jq 1.8.2. | `1.0.0` |
 | [`just`](skills/just/SKILL.md) | Save and run project commands from a justfile — recipe syntax, per-line `/bin/sh` semantics, parameters and variables, dotenv (off by default), attributes and modules, `--fmt`/`--list`/`--evaluate`/`--dump` inspection; release 1.59 vs distro 1.21 traps. | `1.0.0` |
 | [`lefthook`](skills/lefthook/SKILL.md) | Manage git hooks — install/uninstall/skip mechanics, the run-time hook auto-install (`sync hooks`) that `LEFTHOOK_NO_AUTO_INSTALL=1` suppresses, file-template shapes across versions (2.2.2 brace-wrapped; 2.3.x unbraced, `{all_files}` = tracked files, `{files}` responds only to `--all-files`), the 2.3.2 padded-table summary with bullet-form skip rows, schema-checking `validate` (`› all good`), piped vs parallel exit codes, `stage_fixed` limits, `core.hooksPath` refusal, inert v1 dict-form skips; measured live on the official 2.2.2, 2.3.1 and 2.3.2 release binaries. | `1.1.1` |
+| [`lsof`](skills/lsof/SKILL.md) | Find which process holds a file, directory, port, or socket open — the selection model (options OR unless -a), exit-code traps (rc 1 on no match, -Q, -V messages on stdout), -F field/NUL output, -t dedupe, +L1 deleted files, service-name resolution, -T state suppression, -K thread quirks. Measured live on lsof 4.95.0. | `1.0.0` |
 | [`mcporter`](skills/mcporter/SKILL.md) | Drive MCP servers from the shell — list tools, one-shot calls, OAuth seeding, the `serve` bridge, typed clients, record/replay. | `1.1.0` |
 | [`merge-reconciler`](skills/merge-reconciler/SKILL.md) | Resolve a merge conflict between two agents' branches as a neutral third party — hunk classes, impartiality contract, both-sides-preserved verification, rerere for repeat conflicts. | `1.0.0` |
 | [`miller`](skills/miller/SKILL.md) | Stream-edit and convert CSV, TSV, JSON, JSONL, DKVP, NIDX, and XTAB with typed records and RFC4180 quoting — type-inference edges, the inverted `join -f` flag, strict schema fail-closed, `-I` in-place edits, one-flag-per-line MLRRC defaults. Differential re-measured on the 6.23.1 release: TSV BOM fix now ships (through 6.22 the first TSV field keyed `\ufeffid`), 715-line flag list, and numeric-looking strings auto-convert inside comparisons (the shipped mixed-order claim was corrected against both 6.22.0 and 6.23.1). 6.24.0 re-measured 2026-12-12: every example command reproduces, the flag list is 722 lines, and TTY-only C0 caret-escaping is the one new behavior (pipes/files unchanged, `--pass-terminal-escapes` restores). | `1.0.2` |
