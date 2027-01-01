@@ -113,8 +113,8 @@ selection options, regardless of where you put it in the command line.
   filter. Typical noise cut: `lsof -a -p PID -d '^mem,^txt,^rtd'`.
 - **Positional names**: `lsof /path/file` matches by device + inode (so hard links match);
   a directory path lists processes holding that directory open (cwd/root/fd). A path that
-  does not exist is `lsof: status error on ...` rc 1; an existing file nobody has open is
-  one line of nothing, rc 1. Use `--` before names that start with `-`.
+  does not exist is `lsof: status error on ...` rc 1; an existing file nobody has open
+  produces no output and rc 1. Use `--` before names that start with `-`.
 - `+d DIR` lists open files in DIR itself and its **top level** (including a unix socket
   file bound there); `+D DIR` descends the whole tree (help marks it `*SLOW?*`). `+d` on a
   non-directory: `lsof: WARNING: not a directory: ...`, rc 1; missing dir:
@@ -174,9 +174,9 @@ selection options, regardless of where you put it in the command line.
 ## Repeat mode, threads, and width
 
 - `-r [t]` repeats every `t` seconds (default 15) until killed; `+r` repeats until a cycle
-  lists nothing. Each cycle ends with a marker line: `========` (or `m` in `-F` mode), or a
-  `strftime` format given as `m<fmt>` (e.g. `-r1c2m%H:%M:%S`). `+r` exits 0 if any cycle
-  listed and 1 if none ever did.
+  lists nothing. Each cycle ends with a marker line: `=======` (seven `=`; or `m` in `-F`
+  mode), or a `strftime` format given as `m<fmt>` (e.g. `-r1c2m%H:%M:%S`). `+r` exits 0 if
+  any cycle listed and 1 if none ever did.
 - The count suffix works attached or after a space: `+r 1c2` and `+r1c2` each produced two
   cycles (with rows) and rc 0, and `-r 1c2m<fmt>` printed two cycles too. **`-r1c2` /
   `-r 1c2` without an `m<fmt>` marker format printed only the `=======` banners, no listing,
