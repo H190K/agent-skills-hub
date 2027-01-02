@@ -226,7 +226,7 @@ rm -rf "$d"
 ```
 
 ```bash
-d=$(mktemp -d) && printf '\377\376' > "$d/ff2.bin" && printf '\377' > "$d/ff1.bin" && printf '\0\t\n\r \177\200\377' > "$d/na.bin"
+d=$(mktemp -d) && printf '\377\377' > "$d/ff2.bin" && printf '\377' > "$d/ff1.bin" && printf '\0\t\n\r \177\200\377' > "$d/na.bin"
 echo "old_d_unsigned=$(od -d -An "$d/ff2.bin" | tr -d ' ') (want 65535)"
 echo "old_s_signed=$(od -s -An "$d/ff2.bin" | tr -d ' ') (want -1)"
 echo "t_d2=$(od -t d2 -An "$d/ff2.bin" | tr -d ' ') (want -1)"
@@ -239,7 +239,7 @@ echo "d_default_fields=$(printf '%016d' 0 | od -t d | head -1 | wc -w) (want 5)"
 echo "f_default_fields=$(printf '%016d' 0 | od -t f | head -1 | wc -w) (want 3)"
 echo "bad_type_rc=$(od -t x1q "$d/ff1.bin" >/dev/null 2>&1; echo $?) (want 1)"
 echo "bad_size_msg=$(od -t x3 "$d/ff1.bin" 2>&1 | head -1 | grep -c '3-byte integral') (want 1)"
-echo "dup_spec_lines=$(od -t x1 -t x1 "$d/ff2.bin" | wc -l) (want 4)"
+echo "dup_spec_lines=$(od -t x1 -t x1 "$d/ff2.bin" | wc -l) (want 3)"
 rm -rf "$d"
 ```
 
