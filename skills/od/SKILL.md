@@ -61,8 +61,9 @@ first line of `--version`. There is no `-V`; it is an invalid option.
   `D`=double, `L`=long double for `f`.
 - Rejected type strings exit 1, print to stderr and dump **nothing**: `-t x3` →
   `invalid type string ‘x3’; this system doesn't provide a 3-byte integral type`;
-  `-t f1` → the same shape for floating point; `-t q` or `-t X1` → `invalid character 'q' in
-  type string ‘q’`. One bad spec anywhere fails the whole run even if other specs are valid.
+  `-t f1` → the same shape for floating point; `-t q` → `invalid character 'q' in
+  type string ‘q’` and `-t X1` → `invalid character 'X' in type string ‘X1’`. One bad spec
+  anywhere fails the whole run even if other specs are valid.
 - **Repeating a format prints the lines twice** — `-t x1 -t x1` (or `-c -c`) emits two
   identical lines per block; there is no dedupe of specs.
 - Signedness: `d` is signed (`ff` → `-1` at `d1`, `ffff` → `-1` at `d2`), `u` unsigned
@@ -141,9 +142,9 @@ Undocumented aliases exist and were probed: `-D`=`u4`, `-F` and `-e`=`fD`, `-H` 
 works); a bogus value lists the valid arguments and exits 1. The swap happens **per datum of a
 multi-byte type only**: `-t x2` reverses each pair (`6865`), `-t x4` each 4 bytes, `-t x8`
 each 8 bytes; `-t x1` and `-t c` are unaffected, and a mixed `-t x2 -t x1` shows the x2 line
-swapped while the x1 line stays in file order. A partial final datum is zero-padded to the
-unit size and then swapped (`\001\002` with `--endian=big -t x4` becomes `01020000`).
-`-S` ignores `--endian`.
+swapped while the x1 line stays in file order. A partial final datum keeps the bytes it has
+and zero-fills the rest: `\001\002` with `--endian=big -t x4` prints `01020000`, and three
+bytes `abc` print `61626300`. `-S` ignores `--endian`.
 
 ## POSIX operand forms and `--traditional`
 
